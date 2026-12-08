@@ -57,9 +57,16 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
-      // Only Chromium: the product needs WebCodecs video decoding, which is the
-      // point of the test, and one browser is all this machine should run.
       use: { ...devices['Desktop Chrome'] },
+      testIgnore: /mobile-input\.spec\.mjs$/,
+    },
+    {
+      name: 'Mobile Chrome (Android)',
+      use: {
+        ...devices['Pixel 5'],
+        hasTouch: true,
+        isMobile: true,
+      },
     },
   ],
 });
