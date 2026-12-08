@@ -53,12 +53,15 @@ export function RemoteScreen({
   const stateRef = useRef(state);
   const onLogRef = useRef(onLog);
   const pointerModeRef = useRef<PointerMode>(pointerMode);
+  const keyboardOpenRef = useRef(keyboardOpen);
   useEffect(() => {
     controlsRef.current = controls;
     stateRef.current = state;
     onLogRef.current = onLog;
     pointerModeRef.current = pointerMode;
+    keyboardOpenRef.current = keyboardOpen;
   });
+
 
   // Trackpad cursor: kept in state for rendering and in a ref for event handlers.
   const [cursor, setCursor] = useState<RemotePoint>({ x: 0, y: 0 });
@@ -530,12 +533,18 @@ export function RemoteScreen({
 
     // Keyboard
     const onKeyDown = (e: KeyboardEvent) => {
+      // Skip all events when keyboard is open: textarea handles them with oneShot modifiers
+      if (keyboardOpenRef.current) return;
+      
       e.preventDefault();
       log(`keydown key="${e.key}" keyCode=${e.keyCode}`);
       controlsRef.current.sendKey(true, e.key, e.keyCode, getMods(e));
     };
 
     const onKeyUp = (e: KeyboardEvent) => {
+      // Skip all events when keyboard is open: textarea handles them with oneShot modifiers
+      if (keyboardOpenRef.current) return;
+      
       e.preventDefault();
       controlsRef.current.sendKey(false, e.key, e.keyCode, getMods(e));
     };
@@ -584,11 +593,11 @@ export function RemoteScreen({
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (composing) return; // Let IME handle composition
-      e.preventDefault();
-
+      
       const controlKey = keyToControlKey(e.key);
       if (controlKey) {
-        // Special key: map to control_key with armed modifiers
+        // Control key: prevent default and send with armed modifiers
+        e.preventDefault();
         const mods = oneShotRef.current;
         controlsRef.current.sendKey(true, controlKey, 0, [
           ...(mods.ctrl ? ['ctrl'] : []),
@@ -599,13 +608,15 @@ export function RemoteScreen({
         // Clear one-shot modifiers after sending
         setOneShot(clearOneShot());
       }
+      // For printable keys: don't preventDefault, let browser insert character
+      // which triggers input event
     };
 
     const handleKeyUp = (e: KeyboardEvent) => {
       if (composing) return;
-      e.preventDefault();
       const controlKey = keyToControlKey(e.key);
       if (controlKey) {
+        e.preventDefault();
         controlsRef.current.sendKey(false, controlKey, 0, []);
       }
     };
