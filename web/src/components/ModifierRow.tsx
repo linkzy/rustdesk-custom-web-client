@@ -37,11 +37,16 @@ export function ModifierRow({ oneShot, onModifierChange, onSpecialKey }: Modifie
     return oneShot[key] ? `${keyLabel} ✓` : keyLabel;
   };
 
+  const handlePreventFocus = (e: React.PointerEvent) => {
+    e.preventDefault();
+  };
+
   return (
     <div className={styles.modifierRow} role="toolbar" aria-label={t('keyboard.modifierRow')}>
       <button
         className={`${styles.modifierBtn} ${oneShot.ctrl ? styles.modifierBtnActive : ''}`}
         onClick={() => handleModifierClick('ctrl')}
+        onPointerDown={handlePreventFocus}
         title={t('keyboard.modifierArmed', { key: 'Ctrl' })}
         aria-pressed={oneShot.ctrl}
       >
@@ -50,6 +55,7 @@ export function ModifierRow({ oneShot, onModifierChange, onSpecialKey }: Modifie
       <button
         className={`${styles.modifierBtn} ${oneShot.alt ? styles.modifierBtnActive : ''}`}
         onClick={() => handleModifierClick('alt')}
+        onPointerDown={handlePreventFocus}
         title={t('keyboard.modifierArmed', { key: 'Alt' })}
         aria-pressed={oneShot.alt}
       >
@@ -58,6 +64,7 @@ export function ModifierRow({ oneShot, onModifierChange, onSpecialKey }: Modifie
       <button
         className={`${styles.modifierBtn} ${oneShot.shift ? styles.modifierBtnActive : ''}`}
         onClick={() => handleModifierClick('shift')}
+        onPointerDown={handlePreventFocus}
         title={t('keyboard.modifierArmed', { key: 'Shift' })}
         aria-pressed={oneShot.shift}
       >
@@ -69,6 +76,7 @@ export function ModifierRow({ oneShot, onModifierChange, onSpecialKey }: Modifie
       <button
         className={styles.modifierBtn}
         onClick={() => onSpecialKey('Escape')}
+        onPointerDown={handlePreventFocus}
         title={t('keyboard.esc')}
       >
         {t('keyboard.esc')}
@@ -76,6 +84,7 @@ export function ModifierRow({ oneShot, onModifierChange, onSpecialKey }: Modifie
       <button
         className={styles.modifierBtn}
         onClick={() => onSpecialKey('Tab')}
+        onPointerDown={handlePreventFocus}
         title={t('keyboard.tab')}
       >
         {t('keyboard.tab')}
@@ -83,6 +92,7 @@ export function ModifierRow({ oneShot, onModifierChange, onSpecialKey }: Modifie
       <button
         className={styles.modifierBtn}
         onClick={() => onSpecialKey('ArrowUp')}
+        onPointerDown={handlePreventFocus}
         title={t('keyboard.arrowUp')}
       >
         {t('keyboard.arrowUp')}
@@ -90,6 +100,7 @@ export function ModifierRow({ oneShot, onModifierChange, onSpecialKey }: Modifie
       <button
         className={styles.modifierBtn}
         onClick={() => onSpecialKey('ArrowDown')}
+        onPointerDown={handlePreventFocus}
         title={t('keyboard.arrowDown')}
       >
         {t('keyboard.arrowDown')}
@@ -97,6 +108,7 @@ export function ModifierRow({ oneShot, onModifierChange, onSpecialKey }: Modifie
       <button
         className={styles.modifierBtn}
         onClick={() => onSpecialKey('ArrowLeft')}
+        onPointerDown={handlePreventFocus}
         title={t('keyboard.arrowLeft')}
       >
         {t('keyboard.arrowLeft')}
@@ -104,6 +116,7 @@ export function ModifierRow({ oneShot, onModifierChange, onSpecialKey }: Modifie
       <button
         className={styles.modifierBtn}
         onClick={() => onSpecialKey('ArrowRight')}
+        onPointerDown={handlePreventFocus}
         title={t('keyboard.arrowRight')}
       >
         {t('keyboard.arrowRight')}
