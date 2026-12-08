@@ -2,9 +2,9 @@
 
 **Labels:** `help wanted`, `area:web` · **Milestone:** v0.3.0 — Everyday remote desktop
 
-**Context.** Mouse/touch works on Android (R-13), but there is no way to type from a
-phone: no hardware keyboard, and the canvas captures no text input. A remote desktop
-you cannot type into is half usable.
+**Context.** A phone can connect and a tap reaches the machine (mobile browsers emulate a mouse
+click), but there is no touch handling at all: no drag, no scroll, no right-click, and no way to
+type. A remote desktop you cannot type into is half usable.
 
 **Do.** A hidden `<textarea>`/contenteditable focused on canvas tap for touch
 devices; forward `beforeinput`/`input`/`compositionend` as `unicode` key events the

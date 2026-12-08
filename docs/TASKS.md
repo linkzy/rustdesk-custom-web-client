@@ -68,7 +68,7 @@ The things that make it feel like a real client rather than a demo.
 | R-07b | Saved hosts ("Past hosts" cards) | Retrying a machine means retyping its ID and relay. Passwords must follow the Remember-password rule. | `web/src/components/ConnectForm.tsx`, `web/src/utils/hosts.ts` | medium | help wanted |
 | R-10 | Clipboard sync | Copy/paste between browser and host does not exist; also the missing half of KI-006. | `gateway/src/session.ts` (proto `Clipboard`), `web/src/components/RemoteScreen.tsx` | hard | help wanted |
 | KI-006 | Forward common shortcuts (Ctrl+C, Ctrl+V, …) | Open bug; some shortcuts never reach the page, and copy/paste needs R-10. | `web/src/components/RemoteScreen.tsx`, `gateway/src/utils/keymap.ts` | medium | help wanted |
-| R-13b | Mobile keyboard input | Mouse/touch works on Android but there is no way to type. | `web/src/components/RemoteScreen.tsx` | medium | help wanted |
+| R-13b | Mobile keyboard input | No way to type from a phone: no hardware keyboard and the remote screen captures no text input. Taps reach the machine (a phone emulates a mouse click) but there is no drag, scroll, right-click or touch handling. | `web/src/components/RemoteScreen.tsx` | medium | help wanted |
 
 ---
 
