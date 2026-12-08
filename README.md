@@ -64,7 +64,7 @@ self-hosted relays.
 | | |
 |---|---|
 | **Video** | H264, VP9, VP8 and AV1 decoded with the browser's [WebCodecs](https://developer.mozilla.org/en-US/docs/Web/API/WebCodecs_API) `VideoDecoder` |
-| **Input** | Keyboard and mouse, including key layouts and Caps Lock (fixed in v0.1.1). On Android Chrome, mobile input is supported too: trackpad or direct-touch pointer, an on-screen keyboard with a one-shot Ctrl/Alt/Shift row, and toolbar toggle for touch controls (iOS Safari unverified). Two-finger scroll and long-press right-click are implemented; automated mobile e2e coverage landing in T39 |
+| **Input** | Keyboard and mouse, including key layouts and Caps Lock (fixed in v0.1.1). On Android Chrome, mobile input is supported too: trackpad or direct-touch pointer, an on-screen keyboard with a one-shot Ctrl/Alt/Shift row, and toolbar toggle for touch controls (iOS Safari unverified). Two-finger scroll and long-press right-click proven by e2e (8 tests in `e2e/specs/mobile-input.spec.mjs`, Playwright Pixel 5 project) |
 | **Audio** | The host's audio, Opus via WebCodecs `AudioDecoder` — silent on browsers without it |
 | **Session** | Fullscreen, fit-to-window / 1:1 scaling, a live FPS/latency overlay |
 | **Relay** | Per-connection relay overrides under Advanced options |
@@ -205,7 +205,7 @@ Honest list; each of these is a known gap, not a bug report you need to file.
 | File transfer | Not implemented. |
 | Clipboard | No sync between browser and host. |
 | Multiple monitors | Only the first display is shown. |
-| Mobile | Android Chrome: pointer and typing (on-screen keyboard + one-shot Ctrl/Alt/Shift row). Gestures (two-finger scroll, long-press right-click) are implemented; automated mobile e2e coverage landing in T39. iOS Safari is unverified. Desktop mouse/keyboard unchanged. |
+| Mobile | Android Chrome: pointer and typing (on-screen keyboard + one-shot Ctrl/Alt/Shift row). Gestures (two-finger scroll, long-press right-click) proven by e2e (8 tests in `e2e/specs/mobile-input.spec.mjs`, Playwright Pixel 5 project). iOS Safari is unverified. Desktop mouse/keyboard unchanged. |
 | Audio | Skipped entirely in browsers without WebCodecs `AudioDecoder`. |
 | Reconnect | A dropped socket ends the session; you reconnect by hand. |
 | One session per tab | The gateway keeps one session per WebSocket. |
@@ -248,7 +248,7 @@ session needs a RustDesk host, and that has been verified too — see
 [the demo note](#why-this-exists).
 
 **Can I use it on my phone?**
-On Android Chrome, yes for the basics: trackpad or direct-touch pointer and typing through the toolbar keyboard button plus a one-shot Ctrl/Alt/Shift row. Two-finger scroll and long-press right-click are implemented; automated mobile e2e coverage landing in T39. iOS Safari is unverified.
+On Android Chrome, yes for the basics: trackpad or direct-touch pointer and typing through the toolbar keyboard button plus a one-shot Ctrl/Alt/Shift row. Two-finger scroll and long-press right-click are proven by e2e (`npm run test:e2e`). iOS Safari is unverified.
 
 **It says "wrong password" but I am sure it is right.**
 That is the RustDesk password on the host, not a login — rclient has no accounts.
