@@ -2,18 +2,17 @@
 //
 // Tests verify that the mobile UI can control the remote machine through touch,
 // gestures, and the on-screen keyboard, matching desktop keyboard+mouse behavior.
+// Runs only on the Mobile Chrome (Android) project via testIgnore in playwright.config.mjs.
 
 import {
   test,
   expect,
   connect,
   canvasGeometry,
-  canvasColours,
-  canvasFingerprint,
   clickCanvasPoint,
 } from './fixtures.mjs';
 
-// Use test.describe to group mobile-specific tests
+// Mobile-only tests with CDP touch event helpers
 test.describe('mobile input on emulated Android', () => {
   // Helper to get touch point on canvas
   async function getTouchPoint(page, percentX = 0.5, percentY = 0.5) {
@@ -27,25 +26,210 @@ test.describe('mobile input on emulated Android', () => {
     };
   }
 
-  // Helper to send a pointer tap (touch down + up)
-  async function tapPoint(page, x, y) {
-    await page.touchscreen.tap(x, y);
-  }
-
-  // Helper to send a pointer drag (simple version using mouse events)
-  async function dragPointer(page, fromX, fromY, toX, toY) {
-    await page.mouse.move(fromX, fromY);
-    await page.mouse.down();
-    await page.mouse.move(toX, toY);
-    await page.mouse.up();
-  }
-
-  test('skips gracefully if touch is not supported', async ({ context }) => {
-    // This test documents the skip behavior: on desktop, touch APIs are unavailable
-    // Skip message will explain why this test suite is skipped
-    if (!context.touchscreen) {
-      test.skip('touch is not supported in this context');
+  // Helper: send a touch tap via CDP Input.dispatchTouchEvent
+  async function tapTouch(page, x, y) {
+    const client = await page.context().newCDPSession(page);
+    try {
+      await client.send('Input.dispatchTouchEvent', {
+        type: 'touchStart',
+        touchPoints: [{ x: Math.round(x), y: Math.round(y) }],
+      });
+      await client.send('Input.dispatchTouchEvent', {
+        type: 'touchEnd',
+        touchPoints: [],
+      });
+    } finally {
+      await client.detach();
     }
+  }
+
+  // Helper: send a touch drag via CDP Input.dispatchTouchEvent
+  async function dragTouch(page, fromX, fromY, toX, toY) {
+    const client = await page.context().newCDPSession(page);
+    try {
+      await client.send('Input.dispatchTouchEvent', {
+        type: 'touchStart',
+        touchPoints: [{ x: Math.round(fromX), y: Math.round(fromY) }],
+      });
+      // Send a few move events along the path
+      for (let i = 1; i <= 5; i++) {
+        const t = i / 5;
+        const x = fromX + (toX - fromX) * t;
+        const y = fromY + (toY - fromY) * t;
+        await client.send('Input.dispatchTouchEvent', {
+          type: 'touchMove',
+          touchPoints: [{ x: Math.round(x), y: Math.round(y) }],
+        });
+      }
+      await client.send('Input.dispatchTouchEvent', {
+        type: 'touchEnd',
+        touchPoints: [],
+      });
+    } finally {
+      await client.detach();
+    }
+  }
+
+  // Helper: send a two-finger scroll via CDP Input.dispatchTouchEvent
+  async function twoFingerScroll(page, fromX, fromY, toX, toY) {
+    const client = await page.context().newCDPSession(page);
+    try {
+      // Start with two fingers
+      await client.send('Input.dispatchTouchEvent', {
+        type: 'touchStart',
+        touchPoints: [
+          { x: Math.round(fromX - 30), y: Math.round(fromY) },
+          { x: Math.round(fromX + 30), y: Math.round(fromY) },
+        ],
+      });
+      // Move both fingers together (simulates scroll)
+      for (let i = 1; i <= 5; i++) {
+        const t = i / 5;
+        const y = fromY + (toY - fromY) * t;
+        await client.send('Input.dispatchTouchEvent', {
+          type: 'touchMove',
+          touchPoints: [
+            { x: Math.round(fromX - 30), y: Math.round(y) },
+            { x: Math.round(fromX + 30), y: Math.round(y) },
+          ],
+        });
+      }
+      await client.send('Input.dispatchTouchEvent', {
+        type: 'touchEnd',
+        touchPoints: [],
+      });
+    } finally {
+      await client.detach();
+    }
+  }
+
+  // Helper: send a long-press via CDP (hold for ~400ms)
+  async function longPress(page, x, y) {
+    const client = await page.context().newCDPSession(page);
+    try {
+      await client.send('Input.dispatchTouchEvent', {
+        type: 'touchStart',
+        touchPoints: [{ x: Math.round(x), y: Math.round(y) }],
+      });
+      // Hold for 400ms
+      await new Promise(resolve => setTimeout(resolve, 400));
+      await client.send('Input.dispatchTouchEvent', {
+        type: 'touchEnd',
+        touchPoints: [],
+      });
+    } finally {
+      await client.detach();
+    }
+  }
+
+  test('trackpad mode: tap sends one left click at cursor', async ({ page, stack }) => {
+    await connect(page, { id: stack.fakeHost.id, password: stack.fakeHost.password });
+    await expect(page.locator('canvas')).toBeVisible({ timeout: 30_000 });
+    await stack.control.waitForFrames(10);
+
+    await stack.control.clearEvents();
+
+    const point = await getTouchPoint(page, 0.5, 0.5);
+    await tapTouch(page, point.x, point.y);
+
+    // Left button down = (0x01 << 3) | 1 = 9
+    // Left button up = (0x01 << 3) | 2 = 10
+    const MOUSE_LEFT_DOWN = 9;
+    const MOUSE_LEFT_UP = 10;
+
+    await expect.poll(async () => {
+      const events = await stack.control.events('mouse');
+      const downEvents = events.filter((e) => e.detail.mask === MOUSE_LEFT_DOWN);
+      const upEvents = events.filter((e) => e.detail.mask === MOUSE_LEFT_UP);
+      return downEvents.length === 1 && upEvents.length === 1;
+    }, { message: 'one touch tap should send exactly one down and one up' }).toBe(true);
+  });
+
+  test('trackpad mode: drag moves the cursor', async ({ page, stack }) => {
+    await connect(page, { id: stack.fakeHost.id, password: stack.fakeHost.password });
+    await expect(page.locator('canvas')).toBeVisible({ timeout: 30_000 });
+    await stack.control.waitForFrames(10);
+
+    await stack.control.clearEvents();
+
+    const fromPoint = await getTouchPoint(page, 0.3, 0.3);
+    const toPoint = await getTouchPoint(page, 0.7, 0.7);
+
+    await dragTouch(page, fromPoint.x, fromPoint.y, toPoint.x, toPoint.y);
+
+    // Drag should send mouse move events
+    await expect.poll(async () => {
+      const events = await stack.control.events('mouse');
+      // Filter for move events (type 0, no button)
+      return events.filter((e) => e.detail.mask === 0).length > 0;
+    }, { message: 'drag should send move events to the host' }).toBe(true);
+  });
+
+  test('direct touch mode: tap at point sends click', async ({ page, stack }) => {
+    await connect(page, { id: stack.fakeHost.id, password: stack.fakeHost.password });
+    await expect(page.locator('canvas')).toBeVisible({ timeout: 30_000 });
+    await stack.control.waitForFrames(10);
+
+    // This test verifies that in direct-touch mode (or trackpad mode), a tap produces a click event
+    // The actual coordinate depends on the pointer mode; this just verifies the event reaches the host
+
+    await stack.control.clearEvents();
+
+    const point = await getTouchPoint(page, 0.25, 0.75);
+    await tapTouch(page, point.x, point.y);
+
+    const MOUSE_LEFT_DOWN = 9;
+
+    // The tap should produce a down event
+    await expect.poll(async () => {
+      const events = await stack.control.events('mouse');
+      return events.some((e) => e.detail.mask === MOUSE_LEFT_DOWN);
+    }, { message: 'tap should send a click event to the host' }).toBe(true);
+  });
+
+  test('gesture: two-finger scroll sends wheel events', async ({ page, stack }) => {
+    await connect(page, { id: stack.fakeHost.id, password: stack.fakeHost.password });
+    await expect(page.locator('canvas')).toBeVisible({ timeout: 30_000 });
+    await stack.control.waitForFrames(10);
+
+    await stack.control.clearEvents();
+
+    const fromPoint = await getTouchPoint(page, 0.5, 0.3);
+    const toPoint = await getTouchPoint(page, 0.5, 0.7);
+
+    // Scroll with two fingers
+    await twoFingerScroll(page, fromPoint.x, fromPoint.y, toPoint.x, toPoint.y);
+
+    // Should receive wheel events
+    await expect.poll(async () => {
+      const events = await stack.control.events('mouse');
+      // Wheel events have mask & 3 == 3 (wheel type)
+      return events.some((e) => (e.detail.mask & 3) === 3);
+    }, { message: 'two-finger scroll should send wheel events' }).toBe(true);
+  });
+
+  test('gesture: long-press sends right click', async ({ page, stack }) => {
+    await connect(page, { id: stack.fakeHost.id, password: stack.fakeHost.password });
+    await expect(page.locator('canvas')).toBeVisible({ timeout: 30_000 });
+    await stack.control.waitForFrames(10);
+
+    await stack.control.clearEvents();
+
+    const point = await getTouchPoint(page, 0.5, 0.5);
+    await longPress(page, point.x, point.y);
+
+    // Right button = 0x02, down = 1, up = 2
+    // Right down = (0x02 << 3) | 1 = 17
+    // Right up = (0x02 << 3) | 2 = 18
+    const MOUSE_RIGHT_DOWN = 17;
+    const MOUSE_RIGHT_UP = 18;
+
+    await expect.poll(async () => {
+      const events = await stack.control.events('mouse');
+      const hasDown = events.some((e) => e.detail.mask === MOUSE_RIGHT_DOWN);
+      const hasUp = events.some((e) => e.detail.mask === MOUSE_RIGHT_UP);
+      return hasDown && hasUp;
+    }, { message: 'long-press should send right-click (down and up)' }).toBe(true);
   });
 
   test('keyboard button focuses hidden input and types reach host as unicode', async ({ page, stack }) => {
@@ -53,21 +237,17 @@ test.describe('mobile input on emulated Android', () => {
     await expect(page.locator('canvas')).toBeVisible({ timeout: 30_000 });
     await stack.control.waitForFrames(10);
 
-    // Find and click the keyboard button in the toolbar
     const keyboardButton = page.locator('button:has-text("Keyboard")');
     if ((await keyboardButton.count()) === 0) {
-      test.skip('keyboard button not found (not a mobile context)');
+      test.skip('keyboard button not found (mobile UI may not be enabled yet)');
     }
 
-    // Wait for button to be visible and click it
     await expect(keyboardButton).toBeVisible({ timeout: 10_000 });
     await keyboardButton.click();
 
-    // Now type through the hidden input (page.keyboard types into the focused element)
     await stack.control.clearEvents();
     await page.keyboard.type('a');
 
-    // 'a' should reach the host as unicode 97
     await expect.poll(async () => {
       const keyEvents = await stack.control.events('key');
       return keyEvents.some((e) => e.detail.unicode === 97);
@@ -79,28 +259,23 @@ test.describe('mobile input on emulated Android', () => {
     await expect(page.locator('canvas')).toBeVisible({ timeout: 30_000 });
     await stack.control.waitForFrames(10);
 
-    // Open keyboard
     const keyboardButton = page.locator('button:has-text("Keyboard")');
     if ((await keyboardButton.count()) === 0) {
-      test.skip('keyboard button not found (not a mobile context)');
+      test.skip('keyboard button not found');
     }
     await expect(keyboardButton).toBeVisible({ timeout: 10_000 });
     await keyboardButton.click();
 
-    // Find Ctrl button in modifier row
     const ctrlButton = page.locator('button:has-text("Ctrl")');
     if ((await ctrlButton.count()) === 0) {
       test.skip('Ctrl button not found in modifier row');
     }
 
-    // Click Ctrl to arm it
     await ctrlButton.click();
 
-    // Now type 'c'
     await stack.control.clearEvents();
     await page.keyboard.type('c');
 
-    // Should receive {chr: 99, modifiers: [4]} where 4 = ctrl
     await expect.poll(async () => {
       const keyEvents = await stack.control.events('key');
       const ctrlC = keyEvents.find(
@@ -110,91 +285,31 @@ test.describe('mobile input on emulated Android', () => {
     }, { message: 'Ctrl+c should send chr: 99 with modifier 4 (ctrl)' }).toBe(true);
   });
 
-  test('Tab from modifier row sends control_key: 31', async ({ page, stack }) => {
+  test('modifier row: Tab sends control_key 31', async ({ page, stack }) => {
     await connect(page, { id: stack.fakeHost.id, password: stack.fakeHost.password });
     await expect(page.locator('canvas')).toBeVisible({ timeout: 30_000 });
     await stack.control.waitForFrames(10);
 
-    // Open keyboard
     const keyboardButton = page.locator('button:has-text("Keyboard")');
     if ((await keyboardButton.count()) === 0) {
-      test.skip('keyboard button not found (not a mobile context)');
+      test.skip('keyboard button not found');
     }
     await expect(keyboardButton).toBeVisible({ timeout: 10_000 });
     await keyboardButton.click();
 
-    // Find Tab button
     const tabButton = page.locator('button:has-text("Tab")');
     if ((await tabButton.count()) === 0) {
       test.skip('Tab button not found in modifier row');
     }
 
-    // Click Tab
     await stack.control.clearEvents();
     await tabButton.click();
 
-    // Should send control_key: 31 for both down and up
     await expect.poll(async () => {
       const keyEvents = await stack.control.events('key');
       const hasDown = keyEvents.some((e) => e.detail.down === true && e.detail.control_key === 31);
       const hasUp = keyEvents.some((e) => e.detail.down === false && e.detail.control_key === 31);
       return hasDown && hasUp;
     }, { message: 'Tab should send control_key: 31 for down and up' }).toBe(true);
-  });
-
-  test('trackpad mode: tap sends one left click at cursor', async ({ page, context, stack }) => {
-    // Skip on desktop (no touch support)
-    if (!context.hasTouch) {
-      test.skip('touch is not supported on this browser context');
-    }
-
-    await connect(page, { id: stack.fakeHost.id, password: stack.fakeHost.password });
-    await expect(page.locator('canvas')).toBeVisible({ timeout: 30_000 });
-    await stack.control.waitForFrames(10);
-
-    // Clear any initial events
-    await stack.control.clearEvents();
-
-    // Get a point on the canvas for tapping
-    const point = await getTouchPoint(page, 0.5, 0.5);
-
-    // Tap the canvas (one touch down + up)
-    await tapPoint(page, point.x, point.y);
-
-    // Should receive exactly one left-click (down + up)
-    // Left button down = (0x01 << 3) | 1 = 9
-    const MOUSE_LEFT_DOWN = 9;
-    const MOUSE_LEFT_UP = 8;
-
-    await expect.poll(async () => {
-      const events = await stack.control.events('mouse');
-      const downEvents = events.filter((e) => e.detail.mask === MOUSE_LEFT_DOWN);
-      const upEvents = events.filter((e) => e.detail.mask === MOUSE_LEFT_UP);
-      return downEvents.length === 1 && upEvents.length === 1;
-    }, { message: 'one touch tap should send exactly one down and one up' }).toBe(true);
-  });
-
-  test('desktop specs still pass: mouse click reaches host', async ({ page, stack }) => {
-    // This test verifies that desktop mouse input still works (no regression)
-    await connect(page, { id: stack.fakeHost.id, password: stack.fakeHost.password });
-    await expect(page.locator('canvas')).toBeVisible({ timeout: 30_000 });
-    await stack.control.waitForFrames(10);
-
-    await stack.control.clearEvents();
-
-    const box = await canvasGeometry(page);
-    const clickX = Math.round(box.pw * 0.25);
-    const clickY = Math.round(box.ph * 0.75);
-    await clickCanvasPoint(page, clickX, clickY);
-
-    const MOUSE_LEFT_DOWN = 9;
-    await expect.poll(async () => {
-      const events = await stack.control.events('mouse');
-      return events.some((e) => e.detail.mask === MOUSE_LEFT_DOWN);
-    }, { message: 'mouse click should reach the host' }).toBe(true);
-
-    const down = (await stack.control.events('mouse')).find((e) => e.detail.mask === MOUSE_LEFT_DOWN);
-    expect(Math.abs(down.detail.x - clickX)).toBeLessThanOrEqual(2);
-    expect(Math.abs(down.detail.y - clickY)).toBeLessThanOrEqual(2);
   });
 });
