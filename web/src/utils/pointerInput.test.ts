@@ -190,3 +190,20 @@ describe('keyboard helpers', () => {
     });
   });
 });
+
+describe('emoji handling (codePointAt vs charCodeAt)', () => {
+  it('codePointAt handles emoji correctly (not just the surrogate pair)', () => {
+    const emoji = '😀'; // U+1F600
+    // charCodeAt only gets the first surrogate (incorrect for emoji)
+    const wrongCodeUnit = emoji.charCodeAt(0);
+    // codePointAt gets the full code point (correct)
+    const correctCodePoint = emoji.codePointAt(0);
+    
+    // charCodeAt returns 55357 (first surrogate), which is wrong
+    expect(wrongCodeUnit).toBe(55357);
+    // codePointAt returns 128512 (the actual emoji code point), which is correct
+    expect(correctCodePoint).toBe(128512);
+    
+    // The fix: use codePointAt(0) when sending unicode characters
+  });
+});

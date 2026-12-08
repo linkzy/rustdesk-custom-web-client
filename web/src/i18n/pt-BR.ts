@@ -65,6 +65,8 @@ export const ptBR: Catalogue = {
   'keyboard.arrowLeft': '←',
   'keyboard.arrowRight': '→',
   'keyboard.modifierArmed': '{key} armado',
+  'keyboard.modifierRow': 'Modificadores de teclado',
+  'keyboard.hiddenInput': 'Entrada de teclado oculta',
 
   'theme.label': 'Tema de cores',
   'theme.system': 'Sistema',

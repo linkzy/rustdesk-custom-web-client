@@ -6,10 +6,10 @@ import styles from './ModifierRow.module.css';
 interface ModifierRowProps {
   oneShot: OneShot;
   onModifierChange: (newState: OneShot) => void;
-  onModifierUsed: () => void;
+  onSpecialKey: (key: 'Escape' | 'Tab' | 'ArrowUp' | 'ArrowDown' | 'ArrowLeft' | 'ArrowRight') => void;
 }
 
-export function ModifierRow({ oneShot, onModifierChange, onModifierUsed }: ModifierRowProps) {
+export function ModifierRow({ oneShot, onModifierChange, onSpecialKey }: ModifierRowProps) {
   const { t } = useI18n();
 
   const handleModifierClick = useCallback(
@@ -38,7 +38,7 @@ export function ModifierRow({ oneShot, onModifierChange, onModifierUsed }: Modif
   };
 
   return (
-    <div className={styles.modifierRow} role="toolbar" aria-label="Keyboard modifiers">
+    <div className={styles.modifierRow} role="toolbar" aria-label={t('keyboard.modifierRow')}>
       <button
         className={`${styles.modifierBtn} ${oneShot.ctrl ? styles.modifierBtnActive : ''}`}
         onClick={() => handleModifierClick('ctrl')}
@@ -68,42 +68,42 @@ export function ModifierRow({ oneShot, onModifierChange, onModifierUsed }: Modif
 
       <button
         className={styles.modifierBtn}
-        onClick={() => onModifierUsed()}
+        onClick={() => onSpecialKey('Escape')}
         title={t('keyboard.esc')}
       >
         {t('keyboard.esc')}
       </button>
       <button
         className={styles.modifierBtn}
-        onClick={() => onModifierUsed()}
+        onClick={() => onSpecialKey('Tab')}
         title={t('keyboard.tab')}
       >
         {t('keyboard.tab')}
       </button>
       <button
         className={styles.modifierBtn}
-        onClick={() => onModifierUsed()}
+        onClick={() => onSpecialKey('ArrowUp')}
         title={t('keyboard.arrowUp')}
       >
         {t('keyboard.arrowUp')}
       </button>
       <button
         className={styles.modifierBtn}
-        onClick={() => onModifierUsed()}
+        onClick={() => onSpecialKey('ArrowDown')}
         title={t('keyboard.arrowDown')}
       >
         {t('keyboard.arrowDown')}
       </button>
       <button
         className={styles.modifierBtn}
-        onClick={() => onModifierUsed()}
+        onClick={() => onSpecialKey('ArrowLeft')}
         title={t('keyboard.arrowLeft')}
       >
         {t('keyboard.arrowLeft')}
       </button>
       <button
         className={styles.modifierBtn}
-        onClick={() => onModifierUsed()}
+        onClick={() => onSpecialKey('ArrowRight')}
         title={t('keyboard.arrowRight')}
       >
         {t('keyboard.arrowRight')}

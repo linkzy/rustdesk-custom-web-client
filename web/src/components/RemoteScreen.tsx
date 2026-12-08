@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { VideoFrameDecoder } from '../video/decoder';
 import { OpusAudioPlayer } from '../video/audio';
 import type { GatewayControls, GatewayState } from '../hooks/useGateway';
 import { ModifierRow } from './ModifierRow';
+import { useI18n } from '../i18n';
 import {
   type PointerMode,
   type RemotePoint,
@@ -39,6 +40,7 @@ export function RemoteScreen({
   pointerMode = 'trackpad',
   keyboardOpen = false,
 }: RemoteScreenProps) {
+  const { t } = useI18n();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const hiddenInputRef = useRef<HTMLTextAreaElement>(null);
@@ -567,11 +569,18 @@ export function RemoteScreen({
   }, []); // empty deps â€" refs provide latest values without re-running
 
   // Hidden input handling for mobile keyboard input (text, control keys, IME)
+  // Keep armed modifiers in a ref so event listeners attach once and don't re-subscribe
+  const oneShotRef = useRef<OneShot>(oneShot);
+  useEffect(() => {
+    oneShotRef.current = oneShot;
+  }, [oneShot]);
+
   useEffect(() => {
     const input = hiddenInputRef.current;
     if (!input) return;
 
     let composing = false;
+    let skipNextInput = false;
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (composing) return; // Let IME handle composition
@@ -579,8 +588,8 @@ export function RemoteScreen({
 
       const controlKey = keyToControlKey(e.key);
       if (controlKey) {
-        // Special key: map to control_key
-        const mods = oneShot;
+        // Special key: map to control_key with armed modifiers
+        const mods = oneShotRef.current;
         controlsRef.current.sendKey(true, controlKey, 0, [
           ...(mods.ctrl ? ['ctrl'] : []),
           ...(mods.alt ? ['alt'] : []),
@@ -603,17 +612,27 @@ export function RemoteScreen({
 
     const handleInput = (e: Event) => {
       if (composing) return; // Skip during IME composition
+      if (skipNextInput) {
+        skipNextInput = false;
+        return;
+      }
       const textEvent = e as InputEvent;
       const data = textEvent.data;
       if (data) {
-        // Send each character as unicode
+        // Send each character as unicode with armed modifiers
+        const mods = oneShotRef.current;
+        const modsList = [
+          ...(mods.ctrl ? ['ctrl'] : []),
+          ...(mods.alt ? ['alt'] : []),
+          ...(mods.shift ? ['shift'] : []),
+          ...(mods.meta ? ['meta'] : []),
+        ];
         for (const char of data) {
-          const unicode = char.charCodeAt(0);
-          controlsRef.current.sendKey(true, char, unicode, []);
-          controlsRef.current.sendKey(false, char, unicode, []);
-          // Clear one-shot after each character
-          setOneShot(clearOneShot());
+          const codePoint = char.codePointAt(0) ?? 0;
+          controlsRef.current.sendKey(true, char, codePoint, modsList);
+          controlsRef.current.sendKey(false, char, codePoint, modsList);
         }
+        setOneShot(clearOneShot());
       }
       input.value = ''; // Clear after sending
     };
@@ -625,13 +644,21 @@ export function RemoteScreen({
     const handleCompositionEnd = (e: CompositionEvent) => {
       composing = false;
       e.preventDefault();
+      skipNextInput = true; // Skip the next input event (browser will fire it with same text)
       // Send only the final composed string on compositionend
       const data = e.data;
       if (data) {
+        const mods = oneShotRef.current;
+        const modsList = [
+          ...(mods.ctrl ? ['ctrl'] : []),
+          ...(mods.alt ? ['alt'] : []),
+          ...(mods.shift ? ['shift'] : []),
+          ...(mods.meta ? ['meta'] : []),
+        ];
         for (const char of data) {
-          const unicode = char.charCodeAt(0);
-          controlsRef.current.sendKey(true, char, unicode, []);
-          controlsRef.current.sendKey(false, char, unicode, []);
+          const codePoint = char.codePointAt(0) ?? 0;
+          controlsRef.current.sendKey(true, char, codePoint, modsList);
+          controlsRef.current.sendKey(false, char, codePoint, modsList);
         }
         setOneShot(clearOneShot());
       }
@@ -654,7 +681,27 @@ export function RemoteScreen({
       input.removeEventListener('compositionstart', handleCompositionStart);
       input.removeEventListener('compositionend', handleCompositionEnd);
     };
-  }, [keyboardOpen, oneShot]);
+  }, [keyboardOpen]); // Only re-subscribe on keyboardOpen change, not oneShot
+
+  // Handler for special keys from modifier row (Esc, Tab, arrows)
+  const handleSpecialKey = useCallback(
+    (key: 'Escape' | 'Tab' | 'ArrowUp' | 'ArrowDown' | 'ArrowLeft' | 'ArrowRight') => {
+      const mods = oneShotRef.current;
+      const modsList = [
+        ...(mods.ctrl ? ['ctrl'] : []),
+        ...(mods.alt ? ['alt'] : []),
+        ...(mods.shift ? ['shift'] : []),
+        ...(mods.meta ? ['meta'] : []),
+      ];
+      const controlKey = keyToControlKey(key);
+      if (controlKey) {
+        controlsRef.current.sendKey(true, controlKey, 0, modsList);
+        controlsRef.current.sendKey(false, controlKey, 0, modsList);
+        setOneShot(clearOneShot());
+      }
+    },
+    [],
+  );
 
   const rw = state.remoteWidth || 1920;
   const rh = state.remoteHeight || 1080;
@@ -698,7 +745,7 @@ export function RemoteScreen({
           <ModifierRow
             oneShot={oneShot}
             onModifierChange={setOneShot}
-            onModifierUsed={() => setOneShot(clearOneShot())}
+            onSpecialKey={handleSpecialKey}
           />
         </>
       )}
@@ -709,7 +756,9 @@ export function RemoteScreen({
         autoCorrect="off"
         spellCheck="false"
         inputMode="text"
-        aria-label="Hidden keyboard input"
+        tabIndex={-1}
+        readOnly={!keyboardOpen}
+        aria-label={t('keyboard.hiddenInput')}
       />
     </div>
   );

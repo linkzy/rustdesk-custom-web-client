@@ -67,6 +67,8 @@ export const en = {
   'keyboard.arrowLeft': '←',
   'keyboard.arrowRight': '→',
   'keyboard.modifierArmed': '{key} armed',
+  'keyboard.modifierRow': 'Keyboard modifiers',
+  'keyboard.hiddenInput': 'Hidden keyboard input',
 
   // Theme and language pickers
   'theme.label': 'Colour theme',
