@@ -256,7 +256,7 @@ Current, code-level limits — not plans (the roadmap is in `TASKS.md`):
 | **No automatic reconnect** | `useGateway.ts` closes and reports `disconnected`; reconnecting is the user clicking Connect again (R-08). |
 | **Force relay only** | `force_relay: true` in `rendezvous.ts`. Direct P2P is not attempted, so the relay is always in the path and its latency is always yours. |
 | **Codec reported is fixed** | The `connected` message says `codec: "h264"` regardless of what the host chose; the decoder still adapts to the actual marker byte. |
-| **Mobile keyboard input** | Mouse/touch works on Android; there is no on-screen keyboard or device-keyboard forwarding (R-13b). |
+| **Mobile input (Android Chrome)** | Trackpad (default) and direct-touch pointer modes, two-finger scroll, long-press right-click, and on-screen keyboard input (text as `unicode`, control keys as `control_key`) with a one-shot Ctrl/Alt/Shift row. The pointer mode is stored as `rclient_pointer_mode`. iOS Safari is unverified. T41 (open): on short/wide windows the Fit layout can stretch the canvas (e.g. 1000×376 for a 16:9 frame at 1000×420), so do not treat Fit as aspect-ratio-correct until T41 lands. |
 | **Rendezvous retries then gives up** | An OFFLINE peer is retried 3 times, 2 s apart, then the connect fails. |
 
 ---

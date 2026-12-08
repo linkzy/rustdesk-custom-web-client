@@ -12,7 +12,9 @@ version and is deliberately not touched by a release.
 
 ## [Unreleased]
 
-Nothing yet.
+### Added
+
+- **Mobile input (Android Chrome).** Trackpad (default) and direct-touch pointer modes with a toolbar toggle, two-finger scroll, long-press right-click, a toolbar keyboard button with hidden input, and a one-shot Ctrl/Alt/Shift row for Esc/Tab/arrow keys. Text input sent as `unicode` key events, control keys as `control_key`; IME composition forwards only the final committed string. Tested with the fake host (T37/T38); iOS Safari unverified; automated mobile e2e coverage landing in T39.
 
 ## [0.2.0] — 2026-11-19
 
