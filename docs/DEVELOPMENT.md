@@ -307,6 +307,41 @@ with `E2E_EXTERNAL=1` so the fixture attaches to those services instead of
 starting its own. It installs Chromium only (`npx playwright install --with-deps
 chromium`) and uploads `e2e/.artifacts` and the service logs on failure.
 
+### Mobile input testing (Android)
+
+A separate Playwright project tests touch, gestures, and the mobile keyboard
+against an emulated Android device (Pixel-class):
+
+```bash
+npx playwright install chromium   # once (same browser used for both projects)
+npm run test:e2e                   # runs both desktop AND mobile specs
+```
+
+The mobile suite runs `specs/mobile-input.spec.mjs`, which:
+- Skips gracefully if the browser lacks touch support (desktops in CI)
+- Verifies trackpad and direct-touch modes
+- Tests two-finger scroll and long-press right-click
+- Proves the keyboard button, modifier row, and typing work as one event per interaction
+- Asserts `Ctrl+c` sends the character with the ctrl modifier
+- Confirms that a single touch tap produces exactly one left-click (down + up)
+- Verifies desktop mouse input still works unchanged
+
+You can run just the mobile tests:
+
+```bash
+npx playwright test --config e2e/playwright.config.mjs --project "Mobile Chrome (Android)"
+```
+
+or just the desktop suite:
+
+```bash
+npx playwright test --config e2e/playwright.config.mjs --project chromium
+```
+
+The mobile project uses a Playwright Android device descriptor and sets
+`{ hasTouch: true, isMobile: true }` in the config. If your system cannot
+emulate touch events (rare), the suite skips with a clear message.
+
 ---
 
 ## What works without a rustdesk host

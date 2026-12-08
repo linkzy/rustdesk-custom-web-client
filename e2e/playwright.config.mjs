@@ -61,5 +61,14 @@ export default defineConfig({
       // point of the test, and one browser is all this machine should run.
       use: { ...devices['Desktop Chrome'] },
     },
+    {
+      name: 'Mobile Chrome (Android)',
+      use: {
+        ...devices['Pixel 5'],
+        // Touch is required for mobile input tests
+        hasTouch: true,
+        isMobile: true,
+      },
+    },
   ],
 });
