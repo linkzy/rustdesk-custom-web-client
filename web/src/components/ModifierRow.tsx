@@ -1,0 +1,113 @@
+import { useCallback } from 'react';
+import { armModifier, type OneShot } from '../utils/pointerInput';
+import { useI18n } from '../i18n';
+import styles from './ModifierRow.module.css';
+
+interface ModifierRowProps {
+  oneShot: OneShot;
+  onModifierChange: (newState: OneShot) => void;
+  onModifierUsed: () => void;
+}
+
+export function ModifierRow({ oneShot, onModifierChange, onModifierUsed }: ModifierRowProps) {
+  const { t } = useI18n();
+
+  const handleModifierClick = useCallback(
+    (key: keyof OneShot) => {
+      const isAlreadyArmed = oneShot[key];
+      if (isAlreadyArmed) {
+        // Already armed: clicking again toggles it off
+        onModifierChange({ ...oneShot, [key]: false });
+      } else {
+        // Arm this modifier
+        const newState = armModifier(oneShot, key);
+        onModifierChange(newState);
+      }
+    },
+    [oneShot, onModifierChange],
+  );
+
+  const getModifierLabel = (key: 'ctrl' | 'alt' | 'shift'): string => {
+    const keyMap: Record<'ctrl' | 'alt' | 'shift', 'keyboard.ctrl' | 'keyboard.alt' | 'keyboard.shift'> = {
+      ctrl: 'keyboard.ctrl',
+      alt: 'keyboard.alt',
+      shift: 'keyboard.shift',
+    };
+    const keyLabel = t(keyMap[key]);
+    return oneShot[key] ? `${keyLabel} ✓` : keyLabel;
+  };
+
+  return (
+    <div className={styles.modifierRow} role="toolbar" aria-label="Keyboard modifiers">
+      <button
+        className={`${styles.modifierBtn} ${oneShot.ctrl ? styles.modifierBtnActive : ''}`}
+        onClick={() => handleModifierClick('ctrl')}
+        title={t('keyboard.modifierArmed', { key: 'Ctrl' })}
+        aria-pressed={oneShot.ctrl}
+      >
+        {getModifierLabel('ctrl')}
+      </button>
+      <button
+        className={`${styles.modifierBtn} ${oneShot.alt ? styles.modifierBtnActive : ''}`}
+        onClick={() => handleModifierClick('alt')}
+        title={t('keyboard.modifierArmed', { key: 'Alt' })}
+        aria-pressed={oneShot.alt}
+      >
+        {getModifierLabel('alt')}
+      </button>
+      <button
+        className={`${styles.modifierBtn} ${oneShot.shift ? styles.modifierBtnActive : ''}`}
+        onClick={() => handleModifierClick('shift')}
+        title={t('keyboard.modifierArmed', { key: 'Shift' })}
+        aria-pressed={oneShot.shift}
+      >
+        {getModifierLabel('shift')}
+      </button>
+
+      <div className={styles.spacer} />
+
+      <button
+        className={styles.modifierBtn}
+        onClick={() => onModifierUsed()}
+        title={t('keyboard.esc')}
+      >
+        {t('keyboard.esc')}
+      </button>
+      <button
+        className={styles.modifierBtn}
+        onClick={() => onModifierUsed()}
+        title={t('keyboard.tab')}
+      >
+        {t('keyboard.tab')}
+      </button>
+      <button
+        className={styles.modifierBtn}
+        onClick={() => onModifierUsed()}
+        title={t('keyboard.arrowUp')}
+      >
+        {t('keyboard.arrowUp')}
+      </button>
+      <button
+        className={styles.modifierBtn}
+        onClick={() => onModifierUsed()}
+        title={t('keyboard.arrowDown')}
+      >
+        {t('keyboard.arrowDown')}
+      </button>
+      <button
+        className={styles.modifierBtn}
+        onClick={() => onModifierUsed()}
+        title={t('keyboard.arrowLeft')}
+      >
+        {t('keyboard.arrowLeft')}
+      </button>
+      <button
+        className={styles.modifierBtn}
+        onClick={() => onModifierUsed()}
+        title={t('keyboard.arrowRight')}
+      >
+        {t('keyboard.arrowRight')}
+      </button>
+    </div>
+  );
+}

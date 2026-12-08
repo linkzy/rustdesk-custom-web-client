@@ -144,3 +144,71 @@ export function wheelStepsFromDelta(
   const steps = Math.trunc(accumulatedPx / pixelsPerStep);
   return { steps, remainder: accumulatedPx - steps * pixelsPerStep };
 }
+
+// ----- Keyboard input helpers -----
+
+/**
+ * Map KeyboardEvent.key to RustDesk control_key string.
+ * Returns null if the key is printable (should be sent as unicode instead).
+ */
+export function keyToControlKey(key: string): string | null {
+  const keyMap: Record<string, string> = {
+    Enter: 'Return',
+    Backspace: 'BackSpace',
+    Tab: 'Tab',
+    Escape: 'Escape',
+    ArrowUp: 'Up',
+    ArrowDown: 'Down',
+    ArrowLeft: 'Left',
+    ArrowRight: 'Right',
+    ' ': 'space',
+    Insert: 'Insert',
+    Delete: 'Delete',
+    Home: 'Home',
+    End: 'End',
+    PageUp: 'Page_Up',
+    PageDown: 'Page_Down',
+    F1: 'F1',
+    F2: 'F2',
+    F3: 'F3',
+    F4: 'F4',
+    F5: 'F5',
+    F6: 'F6',
+    F7: 'F7',
+    F8: 'F8',
+    F9: 'F9',
+    F10: 'F10',
+    F11: 'F11',
+    F12: 'F12',
+  };
+  return keyMap[key] ?? null;
+}
+
+/** One-shot modifier state for the modifier row. */
+export interface OneShot {
+  ctrl: boolean;
+  alt: boolean;
+  shift: boolean;
+  meta: boolean;
+}
+
+/** Create an empty one-shot state. */
+export function emptyOneShot(): OneShot {
+  return { ctrl: false, alt: false, shift: false, meta: false };
+}
+
+/**
+ * Arm a one-shot modifier. Used by modifier row buttons.
+ * Returns a new OneShot object with the modifier set.
+ */
+export function armModifier(state: OneShot, key: keyof OneShot): OneShot {
+  return { ...state, [key]: true };
+}
+
+/**
+ * Clear all one-shot modifiers after a key is sent.
+ * Used after sending a key that consumed the armed modifier.
+ */
+export function clearOneShot(): OneShot {
+  return emptyOneShot();
+}

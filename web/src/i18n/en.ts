@@ -50,9 +50,23 @@ export const en = {
   'toolbar.direct': 'Direct',
   'toolbar.trackpadTitle': 'Trackpad: drag to move the cursor, tap to click',
   'toolbar.directTitle': 'Direct touch: tap where you want to click',
+  'toolbar.keyboard': 'Keyboard',
+  'toolbar.keyboardTitle': 'Open on-screen keyboard',
   'toolbar.fullscreen': 'Fullscreen',
   'toolbar.enterFullscreen': 'Enter fullscreen',
   'toolbar.disconnect': 'Disconnect',
+
+  // On-screen keyboard modifiers
+  'keyboard.ctrl': 'Ctrl',
+  'keyboard.alt': 'Alt',
+  'keyboard.shift': 'Shift',
+  'keyboard.esc': 'Esc',
+  'keyboard.tab': 'Tab',
+  'keyboard.arrowUp': '↑',
+  'keyboard.arrowDown': '↓',
+  'keyboard.arrowLeft': '←',
+  'keyboard.arrowRight': '→',
+  'keyboard.modifierArmed': '{key} armed',
 
   // Theme and language pickers
   'theme.label': 'Colour theme',

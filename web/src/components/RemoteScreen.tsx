@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { VideoFrameDecoder } from '../video/decoder';
 import { OpusAudioPlayer } from '../video/audio';
 import type { GatewayControls, GatewayState } from '../hooks/useGateway';
+import { ModifierRow } from './ModifierRow';
 import {
   type PointerMode,
   type RemotePoint,
@@ -12,6 +13,10 @@ import {
   TAP_MOVE_THRESHOLD_PX,
   LONG_PRESS_MS,
   SCROLL_PIXELS_PER_STEP,
+  keyToControlKey,
+  emptyOneShot,
+  clearOneShot,
+  type OneShot,
 } from '../utils/pointerInput';
 import styles from './RemoteScreen.module.css';
 
@@ -23,6 +28,7 @@ interface RemoteScreenProps {
   onLog?: (msg: string) => void;
   fitToWindow?: boolean;
   pointerMode?: PointerMode;
+  keyboardOpen?: boolean;
 }
 
 export function RemoteScreen({
@@ -31,9 +37,11 @@ export function RemoteScreen({
   onLog,
   fitToWindow = true,
   pointerMode = 'trackpad',
+  keyboardOpen = false,
 }: RemoteScreenProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const hiddenInputRef = useRef<HTMLTextAreaElement>(null);
   const decoderRef = useRef<VideoFrameDecoder | null>(null);
   const audioRef = useRef<OpusAudioPlayer | null>(null);
 
@@ -57,6 +65,9 @@ export function RemoteScreen({
     cursorRef.current = next;
     setCursor(next);
   };
+
+  // One-shot modifiers for the modifier row (Ctrl, Alt, Shift armed for next key)
+  const [oneShot, setOneShot] = useState<OneShot>(emptyOneShot());
 
   // Place the cursor at the centre when the remote size first becomes known, and
   // clamp it if the remote resolution changes.
@@ -174,6 +185,9 @@ export function RemoteScreen({
     // (mousemove/mousedown/mouseup/click). Block the button events so a tap
     // does not produce a second down/up pair. Mousemove is harmless and leaving
     // it through avoids freezing a hybrid mouse for the whole guard window.
+    // Note: this guard also suppresses a real mouse click on a touchscreen laptop
+    // right after a touch. The alternative (not suppressing) causes a touch to send
+    // both touch events and synthetic mouse events. The 800ms window is a trade-off.
     let lastTouchAt = 0;
     const isEmulatedMouseButton = () => Date.now() - lastTouchAt < 800;
 
@@ -230,6 +244,7 @@ export function RemoteScreen({
     let gesture: TouchGesture | null = null;
     const activePointers = new Map<number, { x: number; y: number }>();
     let scrollAccumY = 0;
+    let lastScrollCenter: { x: number; y: number } | null = null;
     let lastMoveSentPoint: RemotePoint | null = null;
     let pendingMove: { point: RemotePoint; mods: string[] } | null = null;
     let moveRaf: number | null = null;
@@ -362,7 +377,6 @@ export function RemoteScreen({
       clearLongPress(gesture);
       cancelPendingMove();
 
-      const s = stateRef.current;
       const mode = pointerModeRef.current;
 
       if (gesture.longPressFired) {
@@ -399,13 +413,9 @@ export function RemoteScreen({
         }
       }
 
-      void s; // state read kept for future use / clarity
       gesture = null;
       lastMoveSentPoint = null;
     };
-
-    // Two-finger scroll state.
-    let lastScrollCenter: { x: number; y: number } | null = null;
 
     // Single pointermove handler: two fingers => scroll, one finger => cursor/drag.
     const onPointerMoveMerged = (e: PointerEvent) => {
@@ -554,7 +564,97 @@ export function RemoteScreen({
       cancelPendingMove();
       clearLongPress(gesture);
     };
-  }, []); // empty deps â€” refs provide latest values without re-running
+  }, []); // empty deps â€" refs provide latest values without re-running
+
+  // Hidden input handling for mobile keyboard input (text, control keys, IME)
+  useEffect(() => {
+    const input = hiddenInputRef.current;
+    if (!input) return;
+
+    let composing = false;
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (composing) return; // Let IME handle composition
+      e.preventDefault();
+
+      const controlKey = keyToControlKey(e.key);
+      if (controlKey) {
+        // Special key: map to control_key
+        const mods = oneShot;
+        controlsRef.current.sendKey(true, controlKey, 0, [
+          ...(mods.ctrl ? ['ctrl'] : []),
+          ...(mods.alt ? ['alt'] : []),
+          ...(mods.shift ? ['shift'] : []),
+          ...(mods.meta ? ['meta'] : []),
+        ]);
+        // Clear one-shot modifiers after sending
+        setOneShot(clearOneShot());
+      }
+    };
+
+    const handleKeyUp = (e: KeyboardEvent) => {
+      if (composing) return;
+      e.preventDefault();
+      const controlKey = keyToControlKey(e.key);
+      if (controlKey) {
+        controlsRef.current.sendKey(false, controlKey, 0, []);
+      }
+    };
+
+    const handleInput = (e: Event) => {
+      if (composing) return; // Skip during IME composition
+      const textEvent = e as InputEvent;
+      const data = textEvent.data;
+      if (data) {
+        // Send each character as unicode
+        for (const char of data) {
+          const unicode = char.charCodeAt(0);
+          controlsRef.current.sendKey(true, char, unicode, []);
+          controlsRef.current.sendKey(false, char, unicode, []);
+          // Clear one-shot after each character
+          setOneShot(clearOneShot());
+        }
+      }
+      input.value = ''; // Clear after sending
+    };
+
+    const handleCompositionStart = () => {
+      composing = true;
+    };
+
+    const handleCompositionEnd = (e: CompositionEvent) => {
+      composing = false;
+      e.preventDefault();
+      // Send only the final composed string on compositionend
+      const data = e.data;
+      if (data) {
+        for (const char of data) {
+          const unicode = char.charCodeAt(0);
+          controlsRef.current.sendKey(true, char, unicode, []);
+          controlsRef.current.sendKey(false, char, unicode, []);
+        }
+        setOneShot(clearOneShot());
+      }
+      input.value = ''; // Clear after sending
+    };
+
+    if (keyboardOpen) {
+      input.addEventListener('keydown', handleKeyDown);
+      input.addEventListener('keyup', handleKeyUp);
+      input.addEventListener('input', handleInput);
+      input.addEventListener('compositionstart', handleCompositionStart);
+      input.addEventListener('compositionend', handleCompositionEnd);
+      input.focus();
+    }
+
+    return () => {
+      input.removeEventListener('keydown', handleKeyDown);
+      input.removeEventListener('keyup', handleKeyUp);
+      input.removeEventListener('input', handleInput);
+      input.removeEventListener('compositionstart', handleCompositionStart);
+      input.removeEventListener('compositionend', handleCompositionEnd);
+    };
+  }, [keyboardOpen, oneShot]);
 
   const rw = state.remoteWidth || 1920;
   const rh = state.remoteHeight || 1080;
@@ -593,6 +693,24 @@ export function RemoteScreen({
           </svg>
         )}
       </div>
+      {keyboardOpen && (
+        <>
+          <ModifierRow
+            oneShot={oneShot}
+            onModifierChange={setOneShot}
+            onModifierUsed={() => setOneShot(clearOneShot())}
+          />
+        </>
+      )}
+      <textarea
+        ref={hiddenInputRef}
+        className={styles.hiddenInput}
+        autoCapitalize="off"
+        autoCorrect="off"
+        spellCheck="false"
+        inputMode="text"
+        aria-label="Hidden keyboard input"
+      />
     </div>
   );
 }
