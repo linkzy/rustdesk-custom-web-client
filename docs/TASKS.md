@@ -68,7 +68,7 @@ The things that make it feel like a real client rather than a demo.
 | R-07b | Saved hosts ("Past hosts" cards) | Retrying a machine means retyping its ID and relay. Passwords must follow the Remember-password rule. | `web/src/components/ConnectForm.tsx`, `web/src/utils/hosts.ts` | medium | help wanted |
 | R-10 | Clipboard sync | Copy/paste between browser and host does not exist; also the missing half of KI-006. | `gateway/src/session.ts` (proto `Clipboard`), `web/src/components/RemoteScreen.tsx` | hard | help wanted |
 | KI-006 | Forward common shortcuts (Ctrl+C, Ctrl+V, …) | Open bug; some shortcuts never reach the page, and copy/paste needs R-10. | `web/src/components/RemoteScreen.tsx`, `gateway/src/utils/keymap.ts` | medium | help wanted |
-| R-13b | Mobile keyboard input | No way to type from a phone: no hardware keyboard and the remote screen captures no text input. Taps reach the machine (a phone emulates a mouse click) but there is no drag, scroll, right-click or touch handling. | `web/src/components/RemoteScreen.tsx` | medium | help wanted |
+| R-13b | Mobile pointer + keyboard input | Done (T37/T38, Android Chrome). Trackpad (default) and direct-touch pointer modes, two-finger scroll, long-press right-click, a toolbar keyboard button with a hidden input, and a one-shot Ctrl/Alt/Shift row (Esc/Tab/arrows). Pointer mode stored as `rclient_pointer_mode`; IME commits send the final string only. iOS Safari unverified; Fit-mode canvas stretch on short/wide windows is tracked as T41 (open) — do not claim Fit preserves aspect ratio until T41 lands. | `web/src/components/RemoteScreen.tsx`, `web/src/App.tsx`, `web/src/utils/pointerInput.ts` | medium | done |
 
 ---
 

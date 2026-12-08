@@ -324,6 +324,39 @@ friendly "That machine is offline" message.
 
 ---
 
+## Mobile input testing
+
+The mobile pointer/keyboard path is implemented in `web/src/components/RemoteScreen.tsx`
+with pure helpers in `web/src/utils/pointerInput.ts` (pointer mode, coordinate
+mapping, gesture thresholds, one-shot modifiers). The e2e suite includes mobile
+testing with Playwright's simulated Pixel 5 (`Mobile Chrome (Android)` project)
+running touch-driven scenarios against the fake host — no phone is needed.
+
+```bash
+npm run test:e2e                                        # desktop + mobile
+npx playwright test --config e2e/playwright.config.mjs --project="Mobile Chrome (Android)"   # mobile only
+npx playwright test --config e2e/playwright.config.mjs --project=chromium                     # desktop only
+```
+
+For a manual smoke check on Android Chrome:
+
+1. Run the stack (`npm run dev` in `gateway/` and `web/`, or the fake-host e2e
+   stack) and open it from an Android Chrome device on the same network.
+2. Connect to a host (or the fake host) and confirm the remote screen renders.
+3. Toggle **Trackpad** / **Direct** in the session toolbar. Trackpad moves a
+   cursor overlay with relative drags and clicks at the cursor; Direct taps map
+   to the tapped remote coordinate. The choice should persist as
+   `localStorage["rclient_pointer_mode"]`.
+4. Confirm two-finger drag scrolls and long-press triggers a right click.
+5. Tap **Keyboard**, type text, and confirm characters arrive. Confirm
+   Enter/Backspace/Tab/arrows/Esc work, and that an armed Ctrl/Alt/Shift applies
+   to the next key then clears. IME input should send only the final committed
+   string.
+
+iOS Safari is unverified.
+
+---
+
 ## 5. Local image builds
 
 Both compose files build from the same two Dockerfiles:
