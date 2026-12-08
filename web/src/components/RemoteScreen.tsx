@@ -714,22 +714,58 @@ export function RemoteScreen({
     [],
   );
 
+  // Fit mode: the canvas must fill the container in both directions (scale up and
+  // down) while keeping the remote aspect exactly, and the element box must equal
+  // the drawn image so clicks and the cursor overlay line up. CSS alone cannot do
+  // both: `width: 100%` stretches when the height is clamped, and `max-width` never
+  // upscales. So measure the container and compute the size.
+  const [fitSize, setFitSize] = useState<{ w: number; h: number } | null>(null);
+  useEffect(() => {
+    if (!fitToWindow) return;
+    const el = containerRef.current;
+    if (!el) return;
+
+    const measure = () => {
+      const w = stateRef.current.remoteWidth || 0;
+      const h = stateRef.current.remoteHeight || 0;
+      const cw = el.clientWidth;
+      const ch = el.clientHeight;
+      if (w <= 0 || h <= 0 || cw <= 0 || ch <= 0) return;
+      const scale = Math.min(cw / w, ch / h);
+      const next = {
+        w: Math.max(1, Math.floor(w * scale)),
+        h: Math.max(1, Math.floor(h * scale)),
+      };
+      setFitSize((prev) => (prev && prev.w === next.w && prev.h === next.h ? prev : next));
+    };
+
+    // ResizeObserver delivers an initial notification on observe(), so there is
+    // no separate first measurement (which would be a setState inside an effect).
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [fitToWindow, state.remoteWidth, state.remoteHeight]);
+
   const rw = state.remoteWidth || 1920;
   const rh = state.remoteHeight || 1080;
 
   const showCursor = pointerMode === 'trackpad' && state.remoteWidth > 0 && state.remoteHeight > 0;
+
   const cursorLeft = rw > 0 ? `${(cursor.x / rw) * 100}%` : '0';
   const cursorTop = rh > 0 ? `${(cursor.y / rh) * 100}%` : '0';
 
   return (
     <div ref={containerRef} className={fitToWindow ? styles.containerFit : styles.containerNative}>
-      <div className={styles.canvasWrap} style={fitToWindow ? { aspectRatio: `${rw} / ${rh}`, width: '100%' } : undefined}>
+      <div
+        className={styles.canvasWrap}
+        style={fitToWindow && fitSize ? { width: fitSize.w, height: fitSize.h } : undefined}
+      >
         <canvas
           ref={canvasRef}
           className={fitToWindow ? styles.canvasFit : styles.canvasNative}
           width={rw}
           height={rh}
-          style={fitToWindow ? { aspectRatio: `${rw} / ${rh}` } : undefined}
+          style={fitToWindow ? { width: '100%', height: '100%' } : undefined}
         />
         {showCursor && (
           <svg

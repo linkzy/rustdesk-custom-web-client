@@ -134,4 +134,58 @@ test.describe('a real session', () => {
     expect(down.detail.chr).toBe('c'.codePointAt(0));
     expect(down.detail).not.toHaveProperty('unicode');
   });
+
+  test('fit mode fills the window at any shape without stretching the frame', async ({ page, stack }) => {
+    // Fit means "scale to window", both up and down, keeping the remote aspect
+    // exactly. The element box must equal the drawn image, or the trackpad cursor
+    // overlay drifts from where a click lands.
+    const remoteAspect = 640 / 360;
+
+    const measure = () =>
+      page.evaluate(() => {
+        const canvas = document.querySelector('canvas');
+        const wrap = canvas.parentElement;
+        const cursor = document.querySelector('[data-testid="trackpad-cursor"]');
+        const c = canvas.getBoundingClientRect();
+        const w = wrap.getBoundingClientRect();
+        return {
+          canvas: { x: c.x, y: c.y, w: c.width, h: c.height, aspect: c.width / c.height },
+          wrap: { x: w.x, y: w.y, w: w.width, h: w.height },
+          cursor: cursor ? cursor.getBoundingClientRect() : null,
+        };
+      });
+
+    await page.setViewportSize({ width: 1000, height: 420 });
+    await connect(page, { id: stack.fakeHost.id, password: stack.fakeHost.password });
+    await expect(page.locator('canvas')).toBeVisible({ timeout: 30_000 });
+    await stack.control.waitForFrames(5);
+
+    // Height-constrained (the original bug: 1000x376, aspect 2.66).
+    const short = await measure();
+    expect(Math.abs(short.canvas.aspect - remoteAspect)).toBeLessThan(0.02);
+    expect(Math.abs(short.wrap.w - short.canvas.w)).toBeLessThanOrEqual(2);
+    expect(Math.abs(short.wrap.h - short.canvas.h)).toBeLessThanOrEqual(2);
+
+    // Width-constrained: a tall window must not leave the frame pinned to the top
+    // or the cursor overlay hundreds of pixels away from the canvas centre.
+    await page.setViewportSize({ width: 800, height: 1200 });
+    await expect.poll(async () => Math.round((await measure()).canvas.h), {
+      message: 'the canvas should re-fit after the window changes shape',
+    }).toBeLessThan(1200);
+    const tall = await measure();
+    expect(Math.abs(tall.canvas.aspect - remoteAspect)).toBeLessThan(0.02);
+    expect(Math.abs(tall.wrap.h - tall.canvas.h)).toBeLessThanOrEqual(2);
+    const tallCursor = tall.cursor;
+    expect(tallCursor, 'the trackpad cursor overlay should be present').toBeTruthy();
+    expect(Math.abs(tallCursor.x + 2 - (tall.canvas.x + tall.canvas.w / 2))).toBeLessThanOrEqual(6);
+    expect(Math.abs(tallCursor.y + 2 - (tall.canvas.y + tall.canvas.h / 2))).toBeLessThanOrEqual(6);
+
+    // Large window: Fit must scale UP, not sit at the remote's intrinsic size.
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await expect.poll(async () => Math.round((await measure()).canvas.w), {
+      message: 'Fit should scale the frame up to fill a large window',
+    }).toBeGreaterThan(1400);
+    const large = await measure();
+    expect(Math.abs(large.canvas.aspect - remoteAspect)).toBeLessThan(0.02);
+  });
 });
