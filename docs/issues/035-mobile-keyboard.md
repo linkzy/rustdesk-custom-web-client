@@ -15,10 +15,10 @@ type. A remote desktop you cannot type into is half usable.
   a cursor overlay on the remote screen and moves it with relative drags; a tap clicks at the cursor
   position. Direct touch maps the finger position to the remote coordinate. The choice is stored in
   `localStorage` as `rclient_pointer_mode`.
-- **Gestures** (implemented, not yet proven by e2e): a two-finger drag sends wheel/scroll messages; a long-press sends a right click.
+- **Gestures:** a two-finger drag sends wheel/scroll messages; a long-press sends a right click.
   Pointer movement is throttled (one move per animation frame, and only when the rounded remote
   coordinate changes) and the page is prevented from scrolling/zooming while a finger is on the
-  remote screen. Automated mobile e2e coverage landing in T39.
+  remote screen. Proven by e2e (8 tests in `e2e/specs/mobile-input.spec.mjs`, Playwright Pixel 5 project).
 - **Keyboard:** a toolbar keyboard button focuses a hidden input so the on-screen keyboard can open.
   Typing is forwarded as `unicode` key events; Enter/Backspace/Tab/arrows/Esc are sent as control
   keys. IME composition sends only the final committed string (on `compositionend`), not the
@@ -31,8 +31,7 @@ type. A remote desktop you cannot type into is half usable.
 **Where.** `web/src/components/RemoteScreen.tsx`, `web/src/components/ModifierRow.tsx`,
 `web/src/utils/pointerInput.ts`, `web/src/App.tsx`, and the i18n catalogues.
 
-**Acceptance (what is true now).** Android Chrome: pointer and typing work against the
-fake host / e2e harness (T37/T38 tested with the fake host). Gestures are implemented but not yet proven by e2e; automated mobile coverage landing in T39. iOS Safari is unverified. Desktop mouse/keyboard behaviour is unchanged.
+**Acceptance (what is true now).** Android Chrome: pointer, gestures (two-finger scroll, long-press right-click), and typing all work. Proven by e2e (8 tests in `e2e/specs/mobile-input.spec.mjs`, Playwright Pixel 5 project, run with `npm run test:e2e`): trackpad tap and drag, direct-mode tap at the finger, keyboard unicode input, Ctrl+letter as `chr` with the ctrl modifier, Tab as `control_key`. iOS Safari is unverified. Desktop mouse/keyboard behaviour is unchanged.
 
-**Not in scope / still open.** iOS Safari verification, clipboard sync, the
-pre-existing Fit-mode canvas stretch on short/wide windows (T41), and automated gesture e2e proof (T39).
+**Not in scope / still open.** iOS Safari verification, clipboard sync, and the
+pre-existing Fit-mode canvas stretch on short/wide windows (T41).
