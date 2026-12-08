@@ -307,41 +307,6 @@ with `E2E_EXTERNAL=1` so the fixture attaches to those services instead of
 starting its own. It installs Chromium only (`npx playwright install --with-deps
 chromium`) and uploads `e2e/.artifacts` and the service logs on failure.
 
-### Mobile input testing (Android)
-
-A separate Playwright project tests touch, gestures, and the mobile keyboard
-against an emulated Android device (Pixel-class):
-
-```bash
-npx playwright install chromium   # once (same browser used for both projects)
-npm run test:e2e                   # runs both desktop AND mobile specs
-```
-
-The mobile suite runs `specs/mobile-input.spec.mjs`, which:
-- Skips gracefully if the browser lacks touch support (desktops in CI)
-- Verifies trackpad and direct-touch modes
-- Tests two-finger scroll and long-press right-click
-- Proves the keyboard button, modifier row, and typing work as one event per interaction
-- Asserts `Ctrl+c` sends the character with the ctrl modifier
-- Confirms that a single touch tap produces exactly one left-click (down + up)
-- Verifies desktop mouse input still works unchanged
-
-You can run just the mobile tests:
-
-```bash
-npx playwright test --config e2e/playwright.config.mjs --project "Mobile Chrome (Android)"
-```
-
-or just the desktop suite:
-
-```bash
-npx playwright test --config e2e/playwright.config.mjs --project chromium
-```
-
-The mobile project uses a Playwright Android device descriptor and sets
-`{ hasTouch: true, isMobile: true }` in the config. If your system cannot
-emulate touch events (rare), the suite skips with a clear message.
-
 ---
 
 ## What works without a rustdesk host
@@ -356,6 +321,39 @@ Without it, the gateway still starts, `/config` answers and the UI loads, but a
 three times and then fails with `Peer not available: OFFLINE — make sure the
 RustDesk app is running and connected to your server`, which the UI shows as the
 friendly "That machine is offline" message.
+
+---
+
+## Mobile input testing
+
+The mobile pointer/keyboard path is implemented in `web/src/components/RemoteScreen.tsx`
+with pure helpers in `web/src/utils/pointerInput.ts` (pointer mode, coordinate
+mapping, gesture thresholds, one-shot modifiers). The e2e suite includes mobile
+testing with Playwright's simulated Pixel 5 (`Mobile Chrome (Android)` project)
+running touch-driven scenarios against the fake host — no phone is needed.
+
+```bash
+npm run test:e2e                                        # desktop + mobile
+npx playwright test --config e2e/playwright.config.mjs --project="Mobile Chrome (Android)"   # mobile only
+npx playwright test --config e2e/playwright.config.mjs --project=chromium                     # desktop only
+```
+
+For a manual smoke check on Android Chrome:
+
+1. Run the stack (`npm run dev` in `gateway/` and `web/`, or the fake-host e2e
+   stack) and open it from an Android Chrome device on the same network.
+2. Connect to a host (or the fake host) and confirm the remote screen renders.
+3. Toggle **Trackpad** / **Direct** in the session toolbar. Trackpad moves a
+   cursor overlay with relative drags and clicks at the cursor; Direct taps map
+   to the tapped remote coordinate. The choice should persist as
+   `localStorage["rclient_pointer_mode"]`.
+4. Confirm two-finger drag scrolls and long-press triggers a right click.
+5. Tap **Keyboard**, type text, and confirm characters arrive. Confirm
+   Enter/Backspace/Tab/arrows/Esc work, and that an armed Ctrl/Alt/Shift applies
+   to the next key then clears. IME input should send only the final committed
+   string.
+
+iOS Safari is unverified.
 
 ---
 
