@@ -9,6 +9,10 @@ import {
   trackpadCursorPosition,
   remoteCenter,
   wheelStepsFromDelta,
+  keyToControlKey,
+  emptyOneShot,
+  armModifier,
+  clearOneShot,
 } from './pointerInput';
 
 describe('pointer mode persistence', () => {
@@ -125,5 +129,81 @@ describe('wheelStepsFromDelta', () => {
 
   it('never throws on a zero threshold', () => {
     expect(wheelStepsFromDelta(50, 0)).toEqual({ steps: 0, remainder: 50 });
+  });
+});
+
+describe('keyboard helpers', () => {
+  describe('keyToControlKey', () => {
+    it('maps special keys to control_key values', () => {
+      expect(keyToControlKey('Enter')).toBe('Return');
+      expect(keyToControlKey('Backspace')).toBe('BackSpace');
+      expect(keyToControlKey('Tab')).toBe('Tab');
+      expect(keyToControlKey('Escape')).toBe('Escape');
+      expect(keyToControlKey('ArrowUp')).toBe('Up');
+      expect(keyToControlKey('ArrowDown')).toBe('Down');
+      expect(keyToControlKey('ArrowLeft')).toBe('Left');
+      expect(keyToControlKey('ArrowRight')).toBe('Right');
+    });
+
+    it('returns null for printable keys', () => {
+      expect(keyToControlKey('a')).toBeNull();
+      expect(keyToControlKey('A')).toBeNull();
+      expect(keyToControlKey('1')).toBeNull();
+      expect(keyToControlKey('!')).toBeNull();
+    });
+
+    it('handles space key', () => {
+      expect(keyToControlKey(' ')).toBe('space');
+    });
+  });
+
+  describe('one-shot modifier state', () => {
+    it('emptyOneShot creates all-false state', () => {
+      expect(emptyOneShot()).toEqual({
+        ctrl: false,
+        alt: false,
+        shift: false,
+        meta: false,
+      });
+    });
+
+    it('armModifier sets one modifier without affecting others', () => {
+      const state = emptyOneShot();
+      const armed = armModifier(state, 'ctrl');
+      expect(armed).toEqual({
+        ctrl: true,
+        alt: false,
+        shift: false,
+        meta: false,
+      });
+      // Original is unchanged
+      expect(state.ctrl).toBe(false);
+    });
+
+    it('clearOneShot resets all modifiers', () => {
+      expect(clearOneShot()).toEqual({
+        ctrl: false,
+        alt: false,
+        shift: false,
+        meta: false,
+      });
+    });
+  });
+});
+
+describe('emoji handling (codePointAt vs charCodeAt)', () => {
+  it('codePointAt handles emoji correctly (not just the surrogate pair)', () => {
+    const emoji = '😀'; // U+1F600
+    // charCodeAt only gets the first surrogate (incorrect for emoji)
+    const wrongCodeUnit = emoji.charCodeAt(0);
+    // codePointAt gets the full code point (correct)
+    const correctCodePoint = emoji.codePointAt(0);
+    
+    // charCodeAt returns 55357 (first surrogate), which is wrong
+    expect(wrongCodeUnit).toBe(55357);
+    // codePointAt returns 128512 (the actual emoji code point), which is correct
+    expect(correctCodePoint).toBe(128512);
+    
+    // The fix: use codePointAt(0) when sending unicode characters
   });
 });

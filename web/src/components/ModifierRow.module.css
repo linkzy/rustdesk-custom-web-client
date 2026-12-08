@@ -1,0 +1,46 @@
+.modifierRow {
+  display: flex;
+  gap: 4px;
+  padding: 8px;
+  background: var(--bg-secondary);
+  border-bottom: 1px solid var(--border-color);
+  flex-wrap: wrap;
+}
+
+.modifierBtn {
+  padding: 6px 10px;
+  min-width: 36px;
+  font-size: 12px;
+  font-weight: 500;
+  border: 1px solid var(--border-color);
+  border-radius: 3px;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: all 0.15s ease;
+  user-select: none;
+}
+
+.modifierBtn:hover {
+  background: var(--bg-hover);
+  border-color: var(--border-hover);
+}
+
+.modifierBtn:active {
+  transform: scale(0.95);
+}
+
+.modifierBtnActive {
+  background: var(--accent-color);
+  color: white;
+  border-color: var(--accent-color);
+}
+
+.modifierBtnActive:hover {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+
+.spacer {
+  flex: 1;
+}

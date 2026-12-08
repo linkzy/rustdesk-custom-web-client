@@ -27,6 +27,8 @@ function App() {
 
   const [pointerMode, setPointerMode] = useState<PointerMode>(() => readPointerMode());
 
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
+
   const [isFullscreen, setIsFullscreen] = useState(false);
   const theme = useTheme();
   const { locale, setLocale, t } = useI18n();
@@ -101,6 +103,15 @@ function App() {
               </button>
               <button
                 className={styles.toolbarBtn}
+                onClick={() => setKeyboardOpen(!keyboardOpen)}
+                title={t('toolbar.keyboardTitle')}
+                aria-label={t('toolbar.keyboard')}
+                data-testid="keyboard-toggle"
+              >
+                <span aria-hidden="true">⌨ {t('toolbar.keyboard')}</span>
+              </button>
+              <button
+                className={styles.toolbarBtn}
                 onClick={toggleFullscreen}
                 title={t('toolbar.fullscreen')}
                 aria-label={t('toolbar.enterFullscreen')}
@@ -131,6 +142,7 @@ function App() {
               onLog={controls.addLog}
               fitToWindow={fitToWindow}
               pointerMode={pointerMode}
+              keyboardOpen={keyboardOpen}
             />
           </div>
           {showDebug && !isFullscreen && <StatsOverlay stats={state.stats} t={t} />}
