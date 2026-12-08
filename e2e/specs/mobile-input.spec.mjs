@@ -157,34 +157,54 @@ test.describe('mobile input on emulated Android', () => {
 
     await dragTouch(page, fromPoint.x, fromPoint.y, toPoint.x, toPoint.y);
 
-    // Drag should send mouse move events
+    // Drag should send mouse move events with increasing x coordinate
+    // (dragging from 30% to 70% of width, so x should increase noticeably)
     await expect.poll(async () => {
       const events = await stack.control.events('mouse');
-      // Filter for move events (type 0, no button)
-      return events.filter((e) => e.detail.mask === 0).length > 0;
-    }, { message: 'drag should send move events to the host' }).toBe(true);
+      const moveEvents = events.filter((e) => e.detail.mask === 0);
+      if (moveEvents.length < 2) return false;
+
+      // Compare first and last move events
+      const firstX = moveEvents[0].detail.x;
+      const lastX = moveEvents[moveEvents.length - 1].detail.x;
+
+      // Cursor should have moved significantly (dragging from 0.3 to 0.7 width)
+      return lastX > firstX + 50; // Clear directional movement
+    }, { message: 'drag should move cursor from start to end (x should increase)' }).toBe(true);
   });
 
-  test('direct touch mode: tap at point sends click', async ({ page, stack }) => {
+  test('direct touch mode: tap at point sends click at finger location', async ({ page, stack }) => {
     await connect(page, { id: stack.fakeHost.id, password: stack.fakeHost.password });
     await expect(page.locator('canvas')).toBeVisible({ timeout: 30_000 });
     await stack.control.waitForFrames(10);
 
-    // This test verifies that in direct-touch mode (or trackpad mode), a tap produces a click event
-    // The actual coordinate depends on the pointer mode; this just verifies the event reaches the host
+    // Switch from trackpad (default) to direct mode
+    const modeToggle = page.locator('[data-testid="pointer-mode-toggle"]');
+    await expect(modeToggle).toBeVisible({ timeout: 10_000 });
+    await modeToggle.click();
+
+    // Verify we're in direct mode (toggle should show we're in direct)
+    // (aria-pressed toggling or visual confirmation)
+    await page.waitForTimeout(100); // Brief wait for state update
 
     await stack.control.clearEvents();
 
-    const point = await getTouchPoint(page, 0.25, 0.75);
+    // Tap at a distinctive point (corner area, not center where cursor starts)
+    const point = await getTouchPoint(page, 0.1, 0.1);
     await tapTouch(page, point.x, point.y);
 
     const MOUSE_LEFT_DOWN = 9;
 
-    // The tap should produce a down event
+    // In direct mode, the click should be at the tapped finger location, not cursor
     await expect.poll(async () => {
       const events = await stack.control.events('mouse');
-      return events.some((e) => e.detail.mask === MOUSE_LEFT_DOWN);
-    }, { message: 'tap should send a click event to the host' }).toBe(true);
+      const down = events.find((e) => e.detail.mask === MOUSE_LEFT_DOWN);
+      if (!down) return false;
+
+      // Allow ~2px tolerance as in desktop tests
+      return Math.abs(down.detail.x - point.canvasX) <= 2 &&
+             Math.abs(down.detail.y - point.canvasY) <= 2;
+    }, { message: 'direct mode tap should click at finger location, not cursor' }).toBe(true);
   });
 
   test('gesture: two-finger scroll sends wheel events', async ({ page, stack }) => {
