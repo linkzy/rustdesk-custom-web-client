@@ -9,6 +9,7 @@ import { LanguageSelect } from './components/LanguageSelect';
 import { useTheme } from './utils/theme';
 import { useI18n } from './i18n';
 import { commitPasswordAfterConnect, discardPasswordAttempt } from './utils/passwordStorage';
+import { readPointerMode, writePointerMode, type PointerMode } from './utils/pointerInput';
 import styles from './App.module.css';
 
 function App() {
@@ -23,6 +24,8 @@ function App() {
   const [fitToWindow, setFitToWindow] = useState<boolean>(() => {
     return localStorage.getItem('rclient_fit') !== 'false';
   });
+
+  const [pointerMode, setPointerMode] = useState<PointerMode>(() => readPointerMode());
 
   const [isFullscreen, setIsFullscreen] = useState(false);
   const theme = useTheme();
@@ -57,6 +60,14 @@ function App() {
     });
   };
 
+  const togglePointerMode = () => {
+    setPointerMode((prev) => {
+      const next: PointerMode = prev === 'trackpad' ? 'direct' : 'trackpad';
+      writePointerMode(next);
+      return next;
+    });
+  };
+
   return (
     <div className={styles.app} ref={appRef}>
       {isConnected ? (
@@ -75,6 +86,18 @@ function App() {
                 aria-label={fitToWindow ? t('toolbar.fitAriaOn') : t('toolbar.fitAriaOff')}
               >
                 <span aria-hidden="true">{fitToWindow ? `⊡ ${t('toolbar.fit')}` : t('toolbar.native')}</span>
+              </button>
+              <button
+                className={`${styles.toolbarBtn} ${pointerMode === 'trackpad' ? styles.toolbarBtnActive : ''}`}
+                onClick={togglePointerMode}
+                title={pointerMode === 'trackpad' ? t('toolbar.trackpadTitle') : t('toolbar.directTitle')}
+                aria-pressed={pointerMode === 'trackpad'}
+                aria-label={t('toolbar.pointerMode')}
+                data-testid="pointer-mode-toggle"
+              >
+                <span aria-hidden="true">
+                  {pointerMode === 'trackpad' ? t('toolbar.trackpad') : t('toolbar.direct')}
+                </span>
               </button>
               <button
                 className={styles.toolbarBtn}
@@ -102,7 +125,13 @@ function App() {
             </div>
           )}
           <div className={isFullscreen ? styles.screenFullscreen : (fitToWindow ? styles.screenFit : styles.screenNative)}>
-            <RemoteScreen state={state} controls={controls} onLog={controls.addLog} fitToWindow={fitToWindow} />
+            <RemoteScreen
+              state={state}
+              controls={controls}
+              onLog={controls.addLog}
+              fitToWindow={fitToWindow}
+              pointerMode={pointerMode}
+            />
           </div>
           {showDebug && !isFullscreen && <StatsOverlay stats={state.stats} t={t} />}
         </>
