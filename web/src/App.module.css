@@ -6,6 +6,7 @@
 }
 
 .toolbar {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 1rem;
@@ -14,6 +15,8 @@
   border-bottom: 1px solid var(--color-border);
   flex-shrink: 0;
   height: 44px;
+  /* Visible so the mobile overflow menu can drop below the bar. */
+  overflow: visible;
 }
 
 .toolbarTitle {
@@ -29,6 +32,9 @@
 }
 
 .disconnectBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
   padding: 0.3rem 0.8rem;
   background: var(--color-danger);
   border: none;
@@ -36,6 +42,7 @@
   color: var(--color-on-primary);
   font-size: 0.8rem;
   cursor: pointer;
+  white-space: nowrap;
 }
 
 .disconnectBtn:hover {
@@ -43,6 +50,9 @@
 }
 
 .toolbarBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
   padding: 0.3rem 0.8rem;
   background: var(--color-control);
   border: 1px solid var(--color-border-strong);
@@ -51,6 +61,7 @@
   font-size: 0.8rem;
   cursor: pointer;
   transition: background 0.15s;
+  white-space: nowrap;
 }
 
 .toolbarBtn:hover {
@@ -77,10 +88,76 @@
   cursor: pointer;
 }
 
+/* Icon and label inside a toolbar button. On a fine pointer both show (as
+   before); on a coarse pointer the label is hidden and the icon carries the
+   action, with the button's aria-label naming it for screen readers. */
+.btnIcon {
+  display: inline-flex;
+  align-items: center;
+}
+
+.btnLabel {
+  display: inline;
+}
+
+/* Icons that only appear on a coarse pointer (the pointer-mode and disconnect
+   buttons are text-only on desktop). */
+.btnIconMobileOnly {
+  display: none;
+}
+
+.toolbarOverflowBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  background: var(--color-control);
+  border: 1px solid var(--color-border-strong);
+  border-radius: 6px;
+  color: var(--color-control-text);
+  font-size: 1.2rem;
+  cursor: pointer;
+}
+
+.toolbarOverflowBtn:hover {
+  background: var(--color-control-hover);
+}
+
+.toolbarOverflowMenu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 8px;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.5rem;
+  min-width: 160px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
+  border-radius: 8px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+}
+
+.menuSelect {
+  min-height: 44px;
+  padding: 0.4rem 0.6rem;
+  background: var(--color-control);
+  border: 1px solid var(--color-border-strong);
+  border-radius: 6px;
+  color: var(--color-control-text);
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
 /* Keyboard focus on the toolbar: visible, and not clipped by the bar. */
 .toolbarBtn:focus-visible,
 .disconnectBtn:focus-visible,
-.themeSelect:focus-visible {
+.themeSelect:focus-visible,
+.toolbarOverflowBtn:focus-visible,
+.menuSelect:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
@@ -106,4 +183,48 @@
   overflow: auto;
   display: flex;
   background: var(--color-canvas);
+}
+
+/* Mobile/touch: a compact, icon-only toolbar that fits a 412px phone without
+   overflowing (overflow is what makes Chrome zoom the whole page out). Every
+   control is at least 44x44 for a finger. Labels stay in the DOM for screen
+   readers (aria-label) and for `has-text` selectors; only the visible text is
+   hidden. Language and theme move into the overflow menu. */
+@media (pointer: coarse) {
+  .toolbar {
+    gap: 0.25rem;
+    padding: 0.25rem 0.4rem;
+    height: 52px;
+  }
+
+  .toolbarInfo {
+    flex: 1 1 0;
+    min-width: 0;
+    font-size: 0.7rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .btnLabel {
+    display: none;
+  }
+
+  .btnIconMobileOnly {
+    display: inline-flex;
+  }
+
+  .toolbarBtn,
+  .disconnectBtn {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+    font-size: 1.05rem;
+  }
+
+  .toolbarBtn,
+  .disconnectBtn,
+  .toolbarOverflowBtn {
+    justify-content: center;
+  }
 }

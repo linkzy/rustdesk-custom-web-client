@@ -55,6 +55,7 @@ export const en = {
   'toolbar.fullscreen': 'Fullscreen',
   'toolbar.enterFullscreen': 'Enter fullscreen',
   'toolbar.disconnect': 'Disconnect',
+  'toolbar.more': 'More',
 
   // On-screen keyboard modifiers
   'keyboard.ctrl': 'Ctrl',

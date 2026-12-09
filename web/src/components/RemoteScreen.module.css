@@ -1,7 +1,10 @@
-/* Fit mode: the wrapper is sized in JS to the largest remote aspect that fits the
-   container (see the ResizeObserver in RemoteScreen.tsx), so the element box is
-   exactly the drawn image and getBoundingClientRect() is the true visual rect. */
+/* Fit mode: the canvas wrapper is sized in JS to the largest remote aspect that
+   fits the container (see the ResizeObserver in RemoteScreen.tsx), so the element
+   box is exactly the drawn image and getBoundingClientRect() is the true visual
+   rect. `position: relative` anchors the keyboard modifier overlay, which is
+   absolutely positioned so it never becomes a flex sibling of the canvas. */
 .containerFit {
+  position: relative;
   width: 100%;
   height: 100%;
   display: flex;
@@ -30,6 +33,7 @@
 
 /* Native 1:1 mode: no scaling, scrollbars handled by parent */
 .containerNative {
+  position: relative;
   display: inline-block;
   background: var(--color-canvas);
   outline: none;
@@ -53,6 +57,17 @@
   z-index: 2;
   /* A simple high-contrast pointer arrow, visible on light and dark frames. */
   filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.9)) drop-shadow(0 0 2px rgba(0, 0, 0, 0.6));
+}
+
+/* The keyboard modifier row: an absolute overlay pinned to the bottom of the
+   screen area. Being out of flow, it never squeezes the canvas when it opens. */
+.modifierRowOverlay {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 10;
+  pointer-events: auto;
 }
 
 .hiddenInput {
