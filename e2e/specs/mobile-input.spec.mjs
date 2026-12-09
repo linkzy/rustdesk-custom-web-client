@@ -332,4 +332,124 @@ test.describe('mobile input on emulated Android', () => {
       return hasDown && hasUp;
     }, { message: 'Tab should send control_key: 31 for down and up' }).toBe(true);
   });
+
+  // T45: the mobile session layout. The layout bug (the modifier row squeezing
+  // the canvas, the toolbar overflowing and zooming the page out) reproduces on
+  // the fake host, so no real machine is needed.
+  test('layout: fits a phone screen without overflow and the keyboard does not squeeze the canvas', async ({ page, stack }) => {
+    // Pixel 7: 412x915, coarse pointer.
+    await page.setViewportSize({ width: 412, height: 915 });
+
+    await connect(page, { id: stack.fakeHost.id, password: stack.fakeHost.password });
+    await expect(page.locator('canvas')).toBeVisible({ timeout: 30_000 });
+    await stack.control.waitForFrames(10);
+
+    // 1. No horizontal overflow: the layout width equals the visual viewport.
+    //    Chrome only zooms the page out (the 'desktop site on a phone' look)
+    //    when the content is wider than the viewport, so this is the real check.
+    const widths = await page.evaluate(() => ({
+      clientWidth: document.documentElement.clientWidth,
+      innerWidth: window.innerWidth,
+      scrollWidth: document.documentElement.scrollWidth,
+    }));
+    expect(widths.clientWidth).toBe(412);
+    expect(widths.innerWidth).toBe(412);
+    expect(widths.clientWidth).toBe(widths.innerWidth);
+    expect(widths.scrollWidth).toBeLessThanOrEqual(412);
+
+    // 2. The right edge of the last toolbar control is inside the viewport.
+    const toolbarRight = await page.evaluate(() => {
+      const toolbar = document.querySelector('[role="toolbar"]');
+      if (!toolbar) return null;
+      const controls = Array.from(toolbar.querySelectorAll('button, select'));
+      const visible = controls.filter((el) => el.getBoundingClientRect().width > 0);
+      if (visible.length === 0) return null;
+      return Math.max(...visible.map((el) => el.getBoundingClientRect().right));
+    });
+    expect(toolbarRight, 'toolbar should exist').not.toBeNull();
+    expect(toolbarRight).toBeLessThanOrEqual(412);
+
+    // 3. The canvas keeps the remote aspect and uses most of the width in
+    //    portrait (a 640x360 landscape frame is width-limited here).
+    const remoteAspect = 640 / 360;
+    const before = await canvasGeometry(page);
+    expect(before.width).toBeGreaterThan(412 * 0.9);
+    expect(Math.abs(before.width / before.height - remoteAspect)).toBeLessThan(0.02);
+
+    // The frame is centred in the screen area: the gap above equals the gap
+    // below, so it is not pinned to an edge with a dead band on one side.
+    const gaps = await page.evaluate(() => {
+      const canvas = document.querySelector('canvas');
+      const toolbar = document.querySelector('[role="toolbar"]');
+      if (!canvas) return null;
+      const r = canvas.getBoundingClientRect();
+      const toolbarBottom = toolbar ? toolbar.getBoundingClientRect().bottom : 0;
+      return { above: r.top - toolbarBottom, below: window.innerHeight - r.bottom };
+    });
+    expect(gaps).not.toBeNull();
+    expect(Math.abs(gaps.above - gaps.below)).toBeLessThanOrEqual(4);
+
+    // 4. Opening the in-page keyboard row must not change the canvas box at all:
+    //    the row overlays the screen instead of becoming a flex sibling.
+    const keyboardButton = page.locator('button:has-text("Keyboard")');
+    await expect(keyboardButton).toBeVisible({ timeout: 10_000 });
+    await keyboardButton.click();
+
+    const modifierRow = page.getByRole('toolbar', { name: 'Keyboard modifiers' });
+    await expect(modifierRow).toBeVisible({ timeout: 10_000 });
+
+    const during = await canvasGeometry(page);
+    expect(Math.abs(during.width - before.width)).toBeLessThanOrEqual(1);
+    expect(Math.abs(during.height - before.height)).toBeLessThanOrEqual(1);
+
+    // The row overlays the screen area: it is anchored to the bottom of the
+    // viewport (the screen area runs from below the toolbar to the bottom), not
+    // beside the canvas. If it sat beside the canvas the canvas width above
+    // would have shrunk.
+    const rowBox = await modifierRow.boundingBox();
+    expect(rowBox).not.toBeNull();
+    expect(rowBox.width).toBeLessThanOrEqual(412);
+    const viewportHeight = await page.evaluate(() => window.innerHeight);
+    expect(rowBox.y + rowBox.height).toBeGreaterThan(viewportHeight - 8);
+    // It must overlap the screen area rather than float over the toolbar.
+    expect(rowBox.y).toBeGreaterThan(40);
+
+    // 5. Every interactive control on a coarse pointer is at least 44x44.
+    const tooSmall = await page.evaluate(() => {
+      const toolbar = document.querySelector('[role="toolbar"]');
+      const controls = [
+        ...(toolbar ? Array.from(toolbar.querySelectorAll('button, select')) : []),
+        ...Array.from(document.querySelectorAll('[class*="modifierBtn"]')),
+      ];
+      return controls
+        .filter((el) => el.getBoundingClientRect().width > 0)
+        .map((el) => {
+          const r = el.getBoundingClientRect();
+          return { label: el.textContent?.trim().slice(0, 20), w: r.width, h: r.height };
+        })
+        .filter((c) => c.w < 44 || c.h < 44);
+    });
+    expect(tooSmall, `touch targets below 44x44: ${JSON.stringify(tooSmall)}`).toEqual([]);
+
+    // 6. The overflow menu (language and theme, moved off the bar on a phone)
+    //    is reachable and its controls are also touch-sized.
+    const overflowBtn = page.getByTestId('toolbar-overflow');
+    await expect(overflowBtn).toBeVisible({ timeout: 5_000 });
+    await overflowBtn.click();
+    const menu = page.getByRole('menu');
+    await expect(menu).toBeVisible({ timeout: 5_000 });
+    const menuControls = await page.evaluate(() => {
+      const m = document.querySelector('[role="menu"]');
+      if (!m) return [];
+      return Array.from(m.querySelectorAll('select, button')).map((el) => {
+        const r = el.getBoundingClientRect();
+        return { w: r.width, h: r.height };
+      });
+    });
+    expect(menuControls.length).toBeGreaterThan(0);
+    for (const c of menuControls) {
+      expect(c.w).toBeGreaterThanOrEqual(44);
+      expect(c.h).toBeGreaterThanOrEqual(44);
+    }
+  });
 });

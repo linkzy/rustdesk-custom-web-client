@@ -54,6 +54,7 @@ export const ptBR: Catalogue = {
   'toolbar.fullscreen': 'Tela cheia',
   'toolbar.enterFullscreen': 'Entrar em tela cheia',
   'toolbar.disconnect': 'Desconectar',
+  'toolbar.more': 'Mais',
 
   'keyboard.ctrl': 'Ctrl',
   'keyboard.alt': 'Alt',

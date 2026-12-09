@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useGateway } from './hooks/useGateway';
+import { useCoarsePointer } from './hooks/useCoarsePointer';
 import { ConnectForm } from './components/ConnectForm';
 import { RemoteScreen } from './components/RemoteScreen';
 import { DebugPanel } from './components/DebugPanel';
@@ -30,6 +31,12 @@ function App() {
   const [keyboardOpen, setKeyboardOpen] = useState(false);
 
   const [isFullscreen, setIsFullscreen] = useState(false);
+
+  // Coarse pointer (a finger): the toolbar switches to a compact, icon-only
+  // form with the secondary actions behind an overflow menu, so it fits a phone.
+  const coarsePointer = useCoarsePointer();
+  const [overflowOpen, setOverflowOpen] = useState(false);
+
   const theme = useTheme();
   const { locale, setLocale, t } = useI18n();
 
@@ -76,7 +83,7 @@ function App() {
         <>
           {!isFullscreen && (
             <div className={styles.toolbar} role="toolbar" aria-label={t('toolbar.label')}>
-              <span className={styles.toolbarTitle}>rclient</span>
+              {!coarsePointer && <span className={styles.toolbarTitle}>rclient</span>}
               <span className={styles.toolbarInfo}>
                 {state.remoteWidth}×{state.remoteHeight} · {state.codec?.toUpperCase()}
               </span>
@@ -87,7 +94,14 @@ function App() {
                 aria-pressed={fitToWindow}
                 aria-label={fitToWindow ? t('toolbar.fitAriaOn') : t('toolbar.fitAriaOff')}
               >
-                <span aria-hidden="true">{fitToWindow ? `⊡ ${t('toolbar.fit')}` : t('toolbar.native')}</span>
+                <span className={styles.btnIcon} aria-hidden="true">
+                  {fitToWindow ? '⊡' : '1:1'}
+                </span>
+                {fitToWindow && (
+                  <span className={styles.btnLabel} aria-hidden="true">
+                    {t('toolbar.fit')}
+                  </span>
+                )}
               </button>
               <button
                 className={`${styles.toolbarBtn} ${pointerMode === 'trackpad' ? styles.toolbarBtnActive : ''}`}
@@ -97,7 +111,10 @@ function App() {
                 aria-label={t('toolbar.pointerMode')}
                 data-testid="pointer-mode-toggle"
               >
-                <span aria-hidden="true">
+                <span className={`${styles.btnIcon} ${styles.btnIconMobileOnly}`} aria-hidden="true">
+                  {pointerMode === 'trackpad' ? '✥' : '☝'}
+                </span>
+                <span className={styles.btnLabel} aria-hidden="true">
                   {pointerMode === 'trackpad' ? t('toolbar.trackpad') : t('toolbar.direct')}
                 </span>
               </button>
@@ -108,7 +125,10 @@ function App() {
                 aria-label={t('toolbar.keyboard')}
                 data-testid="keyboard-toggle"
               >
-                <span aria-hidden="true">⌨ {t('toolbar.keyboard')}</span>
+                <span className={styles.btnIcon} aria-hidden="true">⌨</span>
+                <span className={styles.btnLabel} aria-hidden="true">
+                  {t('toolbar.keyboard')}
+                </span>
               </button>
               <button
                 className={styles.toolbarBtn}
@@ -116,22 +136,72 @@ function App() {
                 title={t('toolbar.fullscreen')}
                 aria-label={t('toolbar.enterFullscreen')}
               >
-                <span aria-hidden="true">⛶ {t('toolbar.fullscreen')}</span>
+                <span className={styles.btnIcon} aria-hidden="true">⛶</span>
+                <span className={styles.btnLabel} aria-hidden="true">
+                  {t('toolbar.fullscreen')}
+                </span>
               </button>
-              <LanguageSelect
-                className={styles.themeSelect}
-                value={locale}
-                onChange={setLocale}
-                t={t}
-              />
-              <ThemeSelect
-                className={styles.themeSelect}
-                value={theme.preference}
-                onChange={theme.setPreference}
-                t={t}
-              />
-              <button className={styles.disconnectBtn} onClick={controls.disconnect}>
-                {t('toolbar.disconnect')}
+              {coarsePointer ? (
+                <>
+                  <button
+                    className={styles.toolbarOverflowBtn}
+                    onClick={() => setOverflowOpen((v) => !v)}
+                    title={t('toolbar.more')}
+                    aria-label={t('toolbar.more')}
+                    aria-haspopup="menu"
+                    aria-expanded={overflowOpen}
+                    data-testid="toolbar-overflow"
+                  >
+                    <span aria-hidden="true">⋯</span>
+                  </button>
+                  {overflowOpen && (
+                    <div className={styles.toolbarOverflowMenu} role="menu">
+                      <LanguageSelect
+                        className={styles.menuSelect}
+                        value={locale}
+                        onChange={(next) => {
+                          setLocale(next);
+                          setOverflowOpen(false);
+                        }}
+                        t={t}
+                      />
+                      <ThemeSelect
+                        className={styles.menuSelect}
+                        value={theme.preference}
+                        onChange={(next) => {
+                          theme.setPreference(next);
+                          setOverflowOpen(false);
+                        }}
+                        t={t}
+                      />
+                    </div>
+                  )}
+                </>
+              ) : (
+                <>
+                  <LanguageSelect
+                    className={styles.themeSelect}
+                    value={locale}
+                    onChange={setLocale}
+                    t={t}
+                  />
+                  <ThemeSelect
+                    className={styles.themeSelect}
+                    value={theme.preference}
+                    onChange={theme.setPreference}
+                    t={t}
+                  />
+                </>
+              )}
+              <button
+                className={styles.disconnectBtn}
+                onClick={controls.disconnect}
+                aria-label={t('toolbar.disconnect')}
+              >
+                <span className={`${styles.btnIcon} ${styles.btnIconMobileOnly}`} aria-hidden="true">⏻</span>
+                <span className={styles.btnLabel} aria-hidden="true">
+                  {t('toolbar.disconnect')}
+                </span>
               </button>
             </div>
           )}

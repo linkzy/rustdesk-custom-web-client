@@ -788,13 +788,13 @@ export function RemoteScreen({
         )}
       </div>
       {keyboardOpen && (
-        <>
+        <div className={styles.modifierRowOverlay}>
           <ModifierRow
             oneShot={oneShot}
             onModifierChange={setOneShot}
             onSpecialKey={handleSpecialKey}
           />
-        </>
+        </div>
       )}
       <textarea
         ref={hiddenInputRef}
