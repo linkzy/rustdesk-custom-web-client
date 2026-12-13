@@ -19,6 +19,6 @@
     "record:demo": "node e2e/record-demo.mjs"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.1"
+    "@playwright/test": "^1.65.2"
   }
 }
